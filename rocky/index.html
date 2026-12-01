@@ -22,6 +22,7 @@
 
   <div id="heard"></div>
   <div id="subtitle" aria-live="polite"></div>
+  <div id="note"></div>
 
   <div id="tapToWake">
     <div>
@@ -39,11 +40,13 @@
       </select>
     </label>
     <label>Home Assistant URL
-      <input id="sUrl" type="url" autocomplete="off" spellcheck="false">
+      <input id="sUrl" type="text" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false">
     </label>
     <label>Long-lived access token
       <input id="sToken" type="password" autocomplete="off" spellcheck="false" placeholder="Profile → Security → Create token">
     </label>
+    <button id="sConn" type="button">Test connection</button>
+    <div id="sResult" hidden></div>
     <label>Conversation agent (optional)
       <input id="sAgent" type="text" placeholder="conversation.home_assistant" spellcheck="false">
     </label>

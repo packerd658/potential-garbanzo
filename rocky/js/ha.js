@@ -1,4 +1,53 @@
 // Minimal Home Assistant WebSocket client with auto-reconnect.
+
+// "192.168.1.5:8123/lovelace/0" -> "http://192.168.1.5:8123"
+export function normalizeUrl(u) {
+  u = (u || "").trim();
+  if (!u) return "";
+  if (!/^[a-z][a-z0-9+.-]*:\/\//i.test(u)) u = "http://" + u;
+  u = u.replace(/^ws(s?):/i, "http$1:");
+  try { return new URL(u).origin; } catch { return u.replace(/\/+$/, ""); }
+}
+
+// Long-lived tokens are ~180 characters with two dots (a JWT). Pasting often
+// adds spaces, line breaks or quotes, which HA then rejects.
+export function cleanToken(t) {
+  return (t || "").replace(/^\s*(bearer\s+)/i, "").replace(/["'\s\u200B-\u200D\uFEFF]/g, "");
+}
+export function tokenProblem(t) {
+  if (!t) return "No token entered.";
+  if (t.split(".").length !== 3 || t.length < 100)
+    return `That doesn't look like a long-lived access token (it should be one long line of about 180 characters with two dots; this one is ${t.length} characters). Create one in HA under your Profile → Security → Long-lived access tokens, copy it straight away, and paste it here.`;
+  return null;
+}
+
+// Try one connection + login and explain the result in plain words.
+export function testConnection(baseUrl, token, timeoutMs = 8000) {
+  token = cleanToken(token);
+  return new Promise((resolve) => {
+    const base = normalizeUrl(baseUrl);
+    if (!base) return resolve({ ok: false, msg: "Enter your Home Assistant address, e.g. http://192.168.1.50:8123" });
+    let ws, done = false;
+    const finish = (ok, msg) => { if (done) return; done = true; clearTimeout(t); try { ws.close(); } catch {} resolve({ ok, msg }); };
+    const t = setTimeout(() => finish(false, `No answer from ${base}. Check the IP address and port (usually 8123), and that the phone is on the same Wi-Fi.` +
+      (/\.local\b/i.test(base) ? " Android can't look up .local names: use the IP address instead." : "")), timeoutMs);
+    try { ws = new WebSocket(base.replace(/^http/, "ws") + "/api/websocket"); }
+    catch (e) { return finish(false, "That address doesn't look right: " + base); }
+    ws.onmessage = (m) => {
+      const msg = JSON.parse(m.data);
+      if (msg.type === "auth_required") {
+        const bad = tokenProblem(token);
+        if (bad) return finish(false, `Found Home Assistant at ${base}. ` + bad);
+        ws.send(JSON.stringify({ type: "auth", access_token: token }));
+      } else if (msg.type === "auth_ok") finish(true, `Connected to Home Assistant ${msg.ha_version || ""} at ${base}.`);
+      else if (msg.type === "auth_invalid") finish(false, `Found Home Assistant at ${base}, but it rejected the token. It may be incomplete, deleted, or from a different Home Assistant. Create a new long-lived token (Profile → Security), copy it straight away and paste it again.`);
+    };
+    ws.onerror = () => setTimeout(() => finish(false, `Can't reach ${base}.` +
+      (/\.local\b/i.test(base) ? " Android can't look up .local names: use the IP address instead (e.g. http://192.168.1.50:8123)." :
+       /^https:/.test(base) ? " If HA uses a self-signed certificate, try the plain http:// address on your Wi-Fi." :
+       " Check the IP address and port (usually 8123) and that the phone is on the same Wi-Fi.")), 300);
+  });
+}
 export class HomeAssistant {
   constructor() {
     this.ws = null;
@@ -15,8 +64,8 @@ export class HomeAssistant {
   emit(evt, ...a) { (this.listeners[evt] || []).forEach((cb) => cb(...a)); }
 
   connect(baseUrl, token) {
-    this.baseUrl = (baseUrl || location.origin).replace(/\/+$/, "");
-    this.token = token;
+    this.baseUrl = normalizeUrl(baseUrl) || location.origin;
+    this.token = cleanToken(token);
     this._open();
   }
 

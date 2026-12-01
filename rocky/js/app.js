@@ -1,5 +1,5 @@
 import defaults from "./config.js";
-import { HomeAssistant } from "./ha.js";
+import { HomeAssistant, normalizeUrl, testConnection, cleanToken } from "./ha.js";
 import { Voice } from "./voice.js";
 import { Body } from "./body.js";
 import { Face } from "./face.js";
@@ -134,6 +134,14 @@ async function sayNow(text, mood, opts = {}) {
   subtitle.textContent = text;
   subTimer = setTimeout(() => subtitle.classList.remove("show"), 5000);
   setMood(mood, mood === "alarm" ? 20 : 4);
+}
+
+// small explanatory note under the subtitle (e.g. connection problems)
+function subtitleNote(text) {
+  const n = $("note");
+  n.textContent = text;
+  n.classList.add("show");
+  setTimeout(() => n.classList.remove("show"), 20000);
 }
 
 // ---------- time of day ----------
@@ -422,7 +430,17 @@ ha.subscribe("state_changed", (ev) => {
   if (r.mood === "excited") body.wave(3);
 });
 
-if (!demo) ha.connect(S.haUrl, S.token);
+if (!demo) {
+  ha.connect(S.haUrl, S.token);
+  // still not connected after a while: say why, in plain words
+  setTimeout(async () => {
+    if (ha.connected) return;
+    const r = await testConnection(S.haUrl || (native ? "" : location.origin), S.token, 6000);
+    if (r.ok) return;
+    say("I cannot find house brain. Press back button and test connection.", "sad");
+    subtitleNote(r.msg);
+  }, 15000);
+}
 else setStatus("demo");
 
 // ---------- wake / overlay ----------
@@ -454,7 +472,7 @@ document.addEventListener("visibilitychange", () => { if (document.visibilitySta
 const panel = $("settings");
 function openSettings() {
   $("sUrl").value = local.haUrl ?? S.haUrl ?? "";
-  $("sUrl").placeholder = native || !location.protocol.startsWith("http") ? "http://homeassistant.local:8123" : location.origin;
+  $("sUrl").placeholder = native || !location.protocol.startsWith("http") ? "http://192.168.1.50:8123" : location.origin;
   $("bootRow").hidden = !native;
   $("wakeRow").hidden = !(native && native.startMic);
   $("sWake").checked = !!S.wakeWord;
@@ -474,8 +492,8 @@ function openSettings() {
 $("gear").addEventListener("click", (e) => { e.stopPropagation(); openSettings(); });
 $("sSave").addEventListener("click", () => {
   Object.assign(local, {
-    haUrl: $("sUrl").value.trim(),
-    token: $("sToken").value.trim(),
+    haUrl: normalizeUrl($("sUrl").value),
+    token: cleanToken($("sToken").value),
     conversationAgent: $("sAgent").value.trim(),
     satelliteEntity: $("sSat").value.trim(),
     speakViaSatellite: $("sSatSpeak").checked,
@@ -490,6 +508,16 @@ $("sSave").addEventListener("click", () => {
   save(local);
   if (native) native.setLaunchOnBoot($("sBoot").checked);
   location.reload();
+});
+$("sConn").addEventListener("click", async () => {
+  const out = $("sResult");
+  out.hidden = false;
+  out.dataset.ok = "";
+  out.textContent = "Testing…";
+  const r = await testConnection($("sUrl").value || (native ? "" : location.origin), $("sToken").value.trim());
+  out.dataset.ok = r.ok ? "yes" : "no";
+  out.textContent = (r.ok ? "✓ " : "✗ ") + r.msg + (r.ok ? " Press Save." : "");
+  if (r.ok) $("sUrl").value = normalizeUrl($("sUrl").value);
 });
 $("sTest").addEventListener("click", () => { voice.unlock(); voice.say("Test test. I am " + S.name + ". Sound good, question?", "happy"); });
 $("sClose").addEventListener("click", () => panel.close());

@@ -91,6 +91,13 @@ body::after { /* mood tint */
   top: 12vh; color: var(--muted); font-style: italic;
   font-size: clamp(15px, 3.6vmin, 26px);
 }
+#note {
+  position: fixed; left: 50%; top: 9vh; transform: translateX(-50%);
+  max-width: min(92vw, 760px); padding: 8px 14px; border-radius: 10px;
+  background: #3d1d18; color: var(--text); font-size: clamp(12px, 3vmin, 18px);
+  opacity: 0; transition: opacity .3s; pointer-events: none; text-align: center; z-index: 6;
+}
+#note.show { opacity: 1; }
 #subtitle.show, #heard.show { opacity: 1; transform: translateX(-50%); }
 
 #tapToWake {
@@ -134,6 +141,9 @@ dialog select {
 .face-svg .glint { fill: #1a1a1a; }
 .face-svg .lid { fill: #000; }
 .face-svg .eye { filter: drop-shadow(0 0 6px color-mix(in srgb, var(--eye) 45%, transparent)); }
+#sResult { margin: 8px 0 4px; padding: 10px 12px; border-radius: 10px; background: #2a231e; font-size: 14px; line-height: 1.35; color: var(--text); }
+#sResult[data-ok="yes"] { background: #183524; }
+#sResult[data-ok="no"] { background: #3d1d18; }
 dialog .buttons { display: flex; gap: 8px; margin-top: 16px; }
 dialog .spacer { flex: 1; }
 dialog button {
