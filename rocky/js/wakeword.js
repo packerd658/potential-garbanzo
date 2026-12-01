@@ -31,7 +31,7 @@ export class WakeWord {
     this.failures = 0;
     this.conversationId = undefined;
     // live diagnostics shown in Settings
-    this.stats = { runs: 0, chunks: 0, level: 0, last: "", error: "", wakes: 0 };
+    this.stats = { runs: 0, chunks: 0, level: 0, last: "", error: "", wakes: 0, phase: "not started", log: [] };
     window.__rockyMic = (b64) => this._audio(b64);
   }
 
@@ -87,29 +87,36 @@ export class WakeWord {
   async _next() {
     clearTimeout(this._retry);
     if (!this.running || this.paused || this.runId !== null) return;
+    if (!this.ha.connected) { this._phase("waiting for Home Assistant connection"); this._retry = setTimeout(() => this._next(), 3000); return; }
     const startStage = this.pendingStage || "wake_word";
     this.pendingStage = null;
-    if (!this.ha.connected) { this._retry = setTimeout(() => this._next(), 3000); return; }
 
     let reply = { text: "", audioUrl: null, error: null };
     const payload = {
       start_stage: startStage,
       // when Rocky rewrites replies in his own words he synthesises them himself
       end_stage: this.s.rockifyReplies ? "intent" : "tts",
-      input: { sample_rate: 16000, ...(startStage === "wake_word" ? { timeout: 3600, noise_suppression_level: 2 } : {}) },
+      // HA cancels a whole run after `timeout` seconds (default 300), so ask
+      // for slightly longer than the wake word wait; then just start again.
+      timeout: startStage === "wake_word" ? 1260 : 120,
+      input: { sample_rate: 16000, ...(startStage === "wake_word" ? { timeout: 1200, noise_suppression_level: 2 } : {}) },
       ...(this.s.wakePipeline ? { pipeline: this.s.wakePipeline } : {}),
       ...(this.conversationId ? { conversation_id: this.conversationId } : {}),
     };
     this.cb.onState?.(startStage === "wake_word" ? "waiting" : "listening");
 
     this.stats.runs++;
+    this._phase("asking Home Assistant to start listening…");
     const onEvent = (ev) => {
       const d = ev.data || {};
       this.stats.last = ev.type;
+      this._log(ev.type + (ev.type === "error" ? ` (${d.code})` : ""));
       switch (ev.type) {
         case "run-start":
           this.handler = d.runner_data?.stt_binary_handler_id ?? null;
           this.streaming = this.handler !== null;
+          if (this.streaming) this.failures = 0;
+          this._phase(this.streaming ? (startStage === "wake_word" ? "listening for the wake word" : "listening to you") : "HA gave no audio channel");
           break;
         case "wake_word-end":
           if (d.wake_word_output && Object.keys(d.wake_word_output).length) { this.failures = 0; this.stats.wakes++; this.cb.onWake?.(); }
@@ -134,6 +141,7 @@ export class WakeWord {
           break;
         case "run-end":
           this._finishRun();
+          this._phase("finished one round; starting the next");
           if (reply.text || reply.audioUrl) {
             this.cb.onReply?.(reply); // app calls pause(false) when done speaking
           } else if (this.running) {
@@ -145,17 +153,28 @@ export class WakeWord {
 
     try {
       this.runId = await this.ha.runPipeline(payload, onEvent);
+      this._log("HA accepted the request");
     } catch (e) {
       this.runId = null;
+      this._log("HA refused: " + e.message);
       this._onError("start-failed", e.message);
-      this._retry = setTimeout(() => this._next(), Math.min(30000, 2000 * 2 ** this.failures));
+      const wait = Math.min(30000, 2000 * 2 ** this.failures);
+      this._phase(`HA refused to start (${e.message}); retrying in ${Math.round(wait / 1000)} s`);
+      this._retry = setTimeout(() => this._next(), wait);
     }
+  }
+
+  _phase(p) { this.stats.phase = p; }
+  _log(t) {
+    const d = new Date();
+    this.stats.log.push(`${d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" })} ${t}`);
+    if (this.stats.log.length > 6) this.stats.log.shift();
   }
 
   _onError(code, message) {
     this.stats.error = `${code}${message ? ": " + message : ""}`;
     // timeouts and "no speech" are normal; anything else is worth reporting once
-    if (["wake-word-timeout", "stt-no-text-recognized", "stt-stream-failed"].includes(code)) return;
+    if (["timeout", "wake-word-timeout", "stt-no-text-recognized", "stt-stream-failed", "stt-no-audio"].includes(code)) return;
     this.failures++;
     if (this.failures === 1 || this.failures % 10 === 0) this.cb.onError?.(code, message);
   }

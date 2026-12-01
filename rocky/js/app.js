@@ -533,11 +533,13 @@ function showWakeDiag() {
     if (!ears) { $("wakeInfo").textContent = S.wakeWord ? "Wake word is off until Rocky is connected to Home Assistant." : "Wake word listening is turned off."; return; }
     const st = ears.stats;
     $("micLevel").style.width = Math.round(st.level * 100) + "%";
-    const state = !ears.running ? "not started" : ears.paused ? "paused while Rocky talks" : ears.runId !== null ? "listening" : "starting…";
-    $("wakeInfo").textContent =
-      `Microphone: ${st.level > 0.02 ? "hearing sound" : "quiet / no sound"} · Wake word: ${state} · ` +
-      `Audio sent to HA: ${st.chunks} chunks · Pipeline runs: ${st.runs} · Wake words detected: ${st.wakes}` +
-      (st.last ? ` · Last event: ${st.last}` : "") + (st.error ? ` · Last error: ${st.error}` : "");
+    const state = !ears.running ? "not started" : ears.paused ? "paused while Rocky talks" : st.phase;
+    $("wakeInfo").innerText =
+      `Status: ${state}\n` +
+      `Microphone: ${st.level > 0.02 ? "hearing sound" : "quiet / no sound"} · HA connected: ${ha.connected ? "yes" : "no"}\n` +
+      `Audio sent to HA: ${st.chunks} chunks · Requests: ${st.runs} · Wake words detected: ${st.wakes}\n` +
+      (st.error ? `Last error: ${st.error}\n` : "") +
+      (st.log.length ? "Recent: " + st.log.join(" → ") : "");
   }, 250);
 }
 
