@@ -1,6 +1,11 @@
-// Procedural SVG body: a rocky carapace on five jointed legs.
-// No face — mood is shown through posture, leg motion and the glow of the
-// voice vent on top of the shell.
+// Procedural 3/4-view body: a flat, five-sided rocky carapace with five legs
+// spaced evenly around it. Each leg has one elbow and ends in a
+// three-fingered hand he walks on. No head, no eyes: mood is posture, leg
+// motion and the glow of the voice vent on top of the shell.
+//
+// Everything is real 3D (x right, y up, z toward viewer) projected to a
+// slightly-from-above camera, and drawn without SVG filters so it stays
+// smooth on an old phone.
 
 const NS = "http://www.w3.org/2000/svg";
 const el = (tag, attrs = {}, parent) => {
@@ -10,92 +15,122 @@ const el = (tag, attrs = {}, parent) => {
   return e;
 };
 
-const FLOOR = 300;
-const CX = 200;
-const HIPS = [-72, -38, 0, 38, 72]; // x offsets on the underside of the shell
-const FEET = [-158, -88, 6, 88, 158];
-const UPPER = 78, LOWER = 74;
+// camera
+const CX = 200, H0 = 262, KZ = 0.32, KY = 0.95;
+const proj = (p) => {
+  const s = 1 + p[2] * 0.0012;
+  return [CX + p[0] * s, H0 + (p[2] * KZ - p[1] * KY) * s];
+};
+const f1 = (n) => n.toFixed(1);
+
+// body geometry
+const UPPER = 120, FORE = 125;
+const HIP_R = 80, HIP_Y = 10, FOOT_R = 178;
+const LEG_ANG = [0, 1, 2, 3, 4].map((i) => ((90 + i * 72) * Math.PI) / 180); // leg 0 points at the viewer
+const WAVE_LEG = 4;  // front-right
+const PONDER_LEG = 1; // front-left
 
 const MOODS = {
-  idle:      { height: 0,   bounce: 3,  speed: 1.2, tap: 0,    tilt: 0,  shake: 0, glow: "#f2b25c" },
-  happy:     { height: -8,  bounce: 7,  speed: 3.2, tap: 0.18, tilt: 0,  shake: 0, glow: "#ffd45c" },
-  excited:   { height: -14, bounce: 12, speed: 5.5, tap: 0.35, tilt: 4,  shake: 0, glow: "#ffe86b" },
-  curious:   { height: -6,  bounce: 2,  speed: 1.5, tap: 0,    tilt: 9,  shake: 0, glow: "#7fd6ff", lift: 1 },
-  sad:       { height: 26,  bounce: 2,  speed: 0.7, tap: 0,    tilt: -3, shake: 0, glow: "#7f8fb5" },
-  alarm:     { height: -10, bounce: 4,  speed: 8,   tap: 0.25, tilt: 0,  shake: 3, glow: "#ff5640" },
-  sleepy:    { height: 40,  bounce: 2,  speed: 0.45,tap: 0,    tilt: -2, shake: 0, glow: "#4a5470" },
-  listening: { height: -10, bounce: 1.5,speed: 1.5, tap: 0,    tilt: -6, shake: 0, glow: "#5ff0d0" },
+  idle:      { height: 88, bounce: 2,   speed: 1.2,  tap: 0,    tilt: 0,   sway: 7,  shake: 0, glow: "#f2b25c" },
+  happy:     { height: 96, bounce: 6,   speed: 3.2,  tap: 0.18, tilt: 3,   sway: 10, shake: 0, glow: "#ffd45c" },
+  excited:   { height: 106, bounce: 10,  speed: 5.5,  tap: 0.35, tilt: 6,   sway: 16, shake: 0, glow: "#ffe86b" },
+  curious:   { height: 94, bounce: 1.5, speed: 1.4,  tap: 0,    tilt: 12,  sway: 4,  shake: 0, glow: "#7fd6ff", lift: 1 },
+  sad:       { height: 62,  bounce: 1.5, speed: 0.7,  tap: 0,    tilt: -7,  sway: 2,  shake: 0, glow: "#7f8fb5" },
+  alarm:     { height: 100, bounce: 4,   speed: 8,    tap: 0.25, tilt: 0,   sway: 3,  shake: 3, glow: "#ff5640" },
+  sleepy:    { height: 48,  bounce: 1.5, speed: 0.45, tap: 0,    tilt: -4,  sway: 0,  shake: 0, glow: "#4a5470" },
+  listening: { height: 100, bounce: 1,   speed: 1.5,  tap: 0,    tilt: -9,  sway: 3,  shake: 0, glow: "#5ff0d0" },
 };
+
+// seeded random so the rock looks the same every launch
+let seed = 20;
+const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+
+// ---- carapace mesh: three rings of 10 verts (5 corners + 5 edge midpoints) + cap
+function buildShell() {
+  const ring = (r, y, jit, pinch) => {
+    const out = [];
+    for (let k = 0; k < 10; k++) {
+      // corners sit between the legs
+      const a = ((90 + 36 + k * 36) * Math.PI) / 180;
+      const rr = r * (k % 2 ? pinch : 1) * (1 + (rnd() - 0.5) * jit);
+      out.push([Math.cos(a) * rr, y + (rnd() - 0.5) * jit * 20, Math.sin(a) * rr]);
+    }
+    return out;
+  };
+  const bottom = ring(84, 0, 0.16, 0.86);
+  const rim = ring(104, 26, 0.22, 0.82);
+  const dome = ring(64, 52, 0.3, 0.86);
+  const cap = [0, 64, 0];
+  const verts = [...bottom, ...rim, ...dome, cap];
+  const B = 0, R = 10, D = 20, C = 30;
+  const faces = [];
+  for (let k = 0; k < 10; k++) {
+    const n = (k + 1) % 10;
+    faces.push([B + k, B + n, R + n, R + k]); // skirt
+    faces.push([R + k, R + n, D + n, D + k]); // shoulder
+    faces.push([D + k, D + n, C]);            // cap
+  }
+  const tints = faces.map(() => 0.85 + rnd() * 0.3);
+  // mineral speckles on the dome
+  const specks = [];
+  for (let i = 0; i < 22; i++) {
+    const a = rnd() * Math.PI * 2, r = 12 + rnd() * 70;
+    const y = r < 62 ? 64 - (r / 64) * 12 : 52 - ((r - 62) / 40) * 26;
+    specks.push({ p: [Math.cos(a) * r, y + 0.5, Math.sin(a) * r], s: 0.8 + rnd() * 1.8, c: rnd() < 0.5 ? "#cdbba2" : "#2a221c" });
+  }
+  // a couple of cracks across the top
+  const cracks = [
+    [[-50, 56, -12], [-24, 62, -5], [-8, 63, 13], [10, 60, 31]],
+    [[40, 56, -28], [52, 50, -48], [74, 38, -56]],
+    [[26, 62, 10], [54, 54, 18], [84, 36, 22]],
+  ];
+  return { verts, faces, tints, specks, cracks };
+}
+
+const LIGHT = (() => { const v = [-0.45, 0.85, 0.35]; const m = Math.hypot(...v); return v.map((x) => x / m); })();
+const BASE = [106, 93, 80]; // rock brown-grey
 
 export class Body {
   constructor(container) {
-    this.svg = el("svg", { viewBox: "0 0 400 330", class: "rocky-svg" }, container);
+    this.svg = el("svg", { viewBox: "0 45 400 290", class: "rocky-svg" }, container);
     const defs = el("defs", {}, this.svg);
     defs.innerHTML = `
-      <radialGradient id="shellGrad" cx="45%" cy="30%" r="75%">
-        <stop offset="0%" stop-color="#9a8a78"/>
-        <stop offset="55%" stop-color="#6d5f52"/>
-        <stop offset="100%" stop-color="#3e352e"/>
-      </radialGradient>
-      <linearGradient id="legGrad" x1="0" y1="0" x2="0" y2="1">
-        <stop offset="0%" stop-color="#6d5f52"/>
-        <stop offset="100%" stop-color="#40372f"/>
-      </linearGradient>
-      <filter id="glowBlur" x="-100%" y="-100%" width="300%" height="300%">
-        <feGaussianBlur stdDeviation="6"/>
-      </filter>
-      <filter id="grain">
-        <feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" seed="7"/>
-        <feColorMatrix values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 0.35 0"/>
-        <feComposite in2="SourceGraphic" operator="in"/>
-      </filter>`;
+      <radialGradient id="shadowGrad"><stop offset="0%" stop-color="#000" stop-opacity=".55"/><stop offset="100%" stop-color="#000" stop-opacity="0"/></radialGradient>
+      <radialGradient id="ventGrad"><stop offset="0%" stop-color="var(--glow)" stop-opacity="1"/><stop offset="100%" stop-color="var(--glow)" stop-opacity="0"/></radialGradient>`;
 
-    this.shadow = el("ellipse", { cx: CX, cy: FLOOR + 6, rx: 170, ry: 12, class: "shadow" }, this.svg);
-    this.legsBack = el("g", {}, this.svg);
-    this.shell = el("g", {}, this.svg);
-    this.legsFront = el("g", {}, this.svg);
+    this.shadow = el("ellipse", { fill: "url(#shadowGrad)" }, this.svg);
+    this.backLegs = el("g", {}, this.svg);
+    this.shellG = el("g", { "stroke-linejoin": "round" }, this.svg);
+    this.topG = el("g", {}, this.svg);
+    this.frontLegs = el("g", {}, this.svg);
     this.fx = el("g", {}, this.svg);
 
-    // Shell: irregular boulder with facets
-    const outline = "M-94,12 L-80,-30 L-48,-54 L-6,-64 L40,-58 L78,-36 L96,4 L84,38 L44,54 L-10,58 L-62,50 Z";
-    el("path", { d: outline, fill: "url(#shellGrad)", stroke: "#2c2520", "stroke-width": 4, "stroke-linejoin": "round" }, this.shell);
-    el("path", { d: outline, filter: "url(#grain)", fill: "#000" }, this.shell);
-    const facets = [
-      ["M-80,-30 L-48,-54 L-40,-20 L-70,-4 Z", 0.12, "#fff"],
-      ["M-6,-64 L40,-58 L30,-30 L-10,-34 Z", 0.1, "#fff"],
-      ["M78,-36 L96,4 L60,10 L52,-18 Z", 0.18, "#000"],
-      ["M-62,50 L-10,58 L-20,30 L-58,24 Z", 0.22, "#000"],
-      ["M44,54 L84,38 L62,20 L30,30 Z", 0.2, "#000"],
-      ["M-40,-20 L-10,-34 L30,-30 L52,-18 L60,10 L30,30 L-20,30 L-58,24 L-70,-4 Z", 0.05, "#fff"],
-    ];
-    facets.forEach(([d, o, f]) => el("path", { d, fill: f, opacity: o }, this.shell));
-    // little mineral flecks
-    [[-30, -40, 3], [22, -46, 2.2], [60, -6, 2.5], [-62, 14, 2], [8, 40, 2.4], [-14, 4, 1.8]].forEach(([x, y, r]) =>
-      el("circle", { cx: x, cy: y, r, fill: "#c9b79f", opacity: 0.5 }, this.shell));
+    this.mesh = buildShell();
+    this.facePaths = this.mesh.faces.map(() => el("path", { "stroke-width": 0.8 }, this.shellG));
+    this.crackPaths = this.mesh.cracks.map(() => el("path", { class: "crack" }, this.topG));
+    this.speckEls = this.mesh.specks.map((s) => el("circle", { r: s.s, fill: s.c, opacity: 0.55 }, this.topG));
+    this.ventGlow = el("ellipse", { fill: "url(#ventGrad)", opacity: 0.3 }, this.topG);
+    this.vent = el("ellipse", { fill: "#16120f", stroke: "#2a231d", "stroke-width": 1.5 }, this.topG);
+    this.ventCore = el("ellipse", { opacity: 0.4 }, this.topG);
 
-    // Voice vent on top of the carapace
-    this.ventGlow = el("ellipse", { cx: 0, cy: -60, rx: 30, ry: 12, filter: "url(#glowBlur)", opacity: 0.2 }, this.shell);
-    el("ellipse", { cx: 0, cy: -60, rx: 22, ry: 7, fill: "#1d1815", stroke: "#2c2520", "stroke-width": 2 }, this.shell);
-    this.ventCore = el("ellipse", { cx: 0, cy: -60, rx: 14, ry: 3.5, opacity: 0.3 }, this.shell);
-
-    this.legs = HIPS.map((hx, i) => {
-      const g = el("g", {}, i === 2 ? this.legsBack : this.legsFront);
+    this.legs = LEG_ANG.map((ang, i) => {
+      const g = el("g", {});
       const upper = el("path", { class: "leg upper" }, g);
-      const lower = el("path", { class: "leg lower" }, g);
-      const knee = el("circle", { r: 8, class: "joint" }, g);
-      const hip = el("circle", { r: 9, class: "joint" }, g);
+      const fore = el("path", { class: "leg fore" }, g);
+      const elbow = el("circle", { class: "joint" }, g);
+      const wrist = el("circle", { class: "joint" }, g);
       const fingers = [0, 1, 2].map(() => el("path", { class: "finger" }, g));
-      return { i, hx, g, upper, lower, knee, hip, fingers, lift: 0, wave: 0 };
+      return { i, ang, g, upper, fore, elbow, wrist, fingers, wave: 0, front: null };
     });
 
-    this.zzz = el("text", { x: CX + 60, y: 120, class: "zzz", opacity: 0 }, this.fx);
+    this.zzz = el("text", { x: CX + 70, y: 110, class: "zzz", opacity: 0 }, this.fx);
     this.zzz.textContent = "z z z";
 
     this.mood = "idle";
     this.cur = { ...MOODS.idle };
-    this.level = 0; // speaking intensity 0..1
+    this.level = 0;
     this.waveUntil = 0;
-    this.pokeAt = -10;
+    this.pokeAt = -1e9;
     this.t0 = performance.now();
     this._loop = this._loop.bind(this);
     requestAnimationFrame(this._loop);
@@ -107,10 +142,10 @@ export class Body {
     document.documentElement.dataset.mood = m;
   }
 
-  note(midi, dur) {
+  note(midi) {
     this.level = 1;
-    const g = el("g", { transform: `translate(${this.ventX},${this.ventY})` }, this.fx);
-    const ring = el("ellipse", { cx: 0, cy: 0, rx: 20, ry: 6, class: "ring", stroke: MOODS[this.mood].glow }, g);
+    const g = el("g", { transform: `translate(${f1(this.ventX)},${f1(this.ventY)})` }, this.fx);
+    const ring = el("ellipse", { cx: 0, cy: 0, rx: 18, ry: 7, class: "ring", stroke: MOODS[this.mood].glow }, g);
     ring.style.setProperty("--s", 2 + ((midi % 12) / 12) * 2.5);
     setTimeout(() => g.remove(), 1100);
   }
@@ -121,90 +156,150 @@ export class Body {
   _loop(now) {
     const t = (now - this.t0) / 1000;
     const target = MOODS[this.mood];
-    // ease numeric mood params so transitions are smooth
-    for (const k of ["height", "bounce", "speed", "tap", "tilt", "shake"]) {
-      this.cur[k] += (target[k] - this.cur[k]) * 0.06;
-    }
+    for (const k of ["height", "bounce", "speed", "tap", "tilt", "sway", "shake"]) this.cur[k] += (target[k] - this.cur[k]) * 0.06;
     const c = this.cur;
     this.level *= 0.9;
 
-    const sincePoke = (now - this.pokeAt) / 1000;
-    const pokeSquash = sincePoke < 0.5 ? Math.sin(sincePoke * Math.PI * 4) * (1 - sincePoke * 2) * 10 : 0;
+    const sp = (now - this.pokeAt) / 1000;
+    const poke = sp < 0.6 ? Math.sin(sp * Math.PI * 5) * (1 - sp / 0.6) * 9 : 0;
 
-    const bodyY = 150 + c.height + Math.sin(t * c.speed * 2) * c.bounce * 0.5 - this.level * 3 + pokeSquash;
-    const bodyX = CX + Math.sin(t * 0.37) * 4 + (c.shake ? Math.sin(t * 60) * c.shake : 0);
-    const tilt = c.tilt + Math.sin(t * 0.5) * 1.5 + (c.shake ? Math.sin(t * 47) * 1.5 : 0);
-    const squash = 1 + this.level * 0.03;
-    const rad = (tilt * Math.PI) / 180;
-    this.shell.setAttribute("transform", `translate(${bodyX},${bodyY}) rotate(${tilt}) scale(${1 / squash},${squash})`);
-    this.ventX = bodyX + 60 * Math.sin(rad);
-    this.ventY = bodyY - 60 * Math.cos(rad);
+    // body pose
+    const by = c.height + Math.sin(t * c.speed * 2) * c.bounce * 0.5 - this.level * 3 - poke;
+    const bx = Math.sin(t * 0.37) * 5 + (c.shake ? Math.sin(t * 60) * c.shake : 0);
+    const yaw = ((Math.sin(t * 0.31) * c.sway + (c.shake ? Math.sin(t * 41) * 2 : 0)) * Math.PI) / 180;
+    const pitch = ((c.tilt + Math.sin(t * 0.5) * 1.5 + poke * 0.4) * Math.PI) / 180;
+    const cy = Math.cos(yaw), sy = Math.sin(yaw), cp = Math.cos(pitch), spi = Math.sin(pitch);
+    const squash = 1 + this.level * 0.04;
+    const toWorld = ([x, y, z]) => {
+      y *= squash;
+      const x1 = x * cy + z * sy, z1 = -x * sy + z * cy;
+      const y2 = y * cp - z1 * spi, z2 = y * spi + z1 * cp;
+      return [x1 + bx, y2 + by, z2];
+    };
+    const yawOnly = ([x, y, z]) => [x * cy + z * sy + bx * 0.5, y, -x * sy + z * cy];
 
-    const glow = target.glow;
-    this.ventGlow.setAttribute("fill", glow);
-    this.ventCore.setAttribute("fill", glow);
+    // ---- shell
+    const W = this.mesh.verts.map(toWorld);
+    const P = W.map(proj);
+    const order = this.mesh.faces.map((f, idx) => {
+      const z = f.reduce((s, v) => s + W[v][2], 0) / f.length;
+      return [idx, z];
+    }).sort((a, b) => a[1] - b[1]);
+    order.forEach(([idx], k) => {
+      const f = this.mesh.faces[idx];
+      const path = this.facePaths[idx];
+      // back-face cull using projected winding
+      const [a, b, d] = [P[f[0]], P[f[1]], P[f[2]]];
+      const cross = (b[0] - a[0]) * (d[1] - a[1]) - (b[1] - a[1]) * (d[0] - a[0]);
+      if (cross < 0) { path.setAttribute("d", ""); return; }
+      // lambert shading from the 3D normal
+      const u = W[f[1]].map((v, j) => v - W[f[0]][j]);
+      const v = W[f[2]].map((v, j) => v - W[f[0]][j]);
+      const n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
+      const m = Math.hypot(...n) || 1;
+      const lam = Math.max(0, -(n[0] * LIGHT[0] + n[1] * LIGHT[1] + n[2] * LIGHT[2]) / m);
+      const lum = (0.3 + 0.85 * lam) * this.mesh.tints[idx];
+      const col = `rgb(${BASE.map((ch) => Math.min(255, ch * lum) | 0).join(",")})`;
+      path.setAttribute("fill", col);
+      path.setAttribute("stroke", col); // hide seams between facets
+      path.setAttribute("d", "M" + f.map((vi) => f1(P[vi][0]) + "," + f1(P[vi][1])).join("L") + "Z");
+      this.shellG.appendChild(path); // painter's order
+    });
+
+    this.mesh.specks.forEach((s, i) => {
+      const [x, y] = proj(toWorld(s.p));
+      this.speckEls[i].setAttribute("cx", f1(x)); this.speckEls[i].setAttribute("cy", f1(y));
+    });
+    this.mesh.cracks.forEach((cr, i) => {
+      this.crackPaths[i].setAttribute("d", "M" + cr.map((p) => proj(toWorld(p)).map(f1).join(",")).join("L"));
+    });
+
+    // voice vent on top
+    const vc = proj(toWorld([0, 64.5, 0]));
+    const vx = proj(toWorld([17, 64.5, 0])), vz = proj(toWorld([0, 64.5, 17]));
+    const rx = Math.hypot(vx[0] - vc[0], vx[1] - vc[1]), ry = Math.hypot(vz[0] - vc[0], vz[1] - vc[1]);
+    [this.vent, this.ventCore, this.ventGlow].forEach((e, i) => {
+      const k = [1, 0.6, 2.6][i];
+      e.setAttribute("cx", f1(vc[0])); e.setAttribute("cy", f1(vc[1]));
+      e.setAttribute("rx", f1(rx * k)); e.setAttribute("ry", f1(ry * k));
+    });
+    this.ventX = vc[0]; this.ventY = vc[1];
+    this.ventCore.setAttribute("fill", target.glow);
     const listenPulse = this.mood === "listening" ? 0.35 + 0.35 * Math.sin(t * 6) : 0;
-    this.ventGlow.setAttribute("opacity", (0.25 + this.level * 0.75 + listenPulse).toFixed(2));
-    this.ventCore.setAttribute("opacity", (0.35 + this.level * 0.65).toFixed(2));
+    this.ventGlow.setAttribute("opacity", (0.3 + this.level * 0.7 + listenPulse).toFixed(2));
+    this.ventCore.setAttribute("opacity", (0.4 + this.level * 0.6).toFixed(2));
 
+    // ---- legs
     const waving = now < this.waveUntil;
     for (const L of this.legs) {
-      // hip position on the rotated shell
-      const ox = L.hx, oy = 40;
-      const hx = bodyX + ox * Math.cos(rad) - oy * Math.sin(rad);
-      const hy = bodyY + ox * Math.sin(rad) + oy * Math.cos(rad);
+      const ca = Math.cos(L.ang), sa = Math.sin(L.ang);
+      const hip = toWorld([ca * HIP_R, HIP_Y, sa * HIP_R]);
 
-      let fx = CX + FEET[L.i] + Math.sin(t * 0.37) * 2;
-      let fy = FLOOR;
-      // tap dance: alternating legs lift
-      const phase = t * c.speed * 2 + L.i * 1.9;
-      const tap = Math.max(0, Math.sin(phase)) * c.tap * 60;
-      fy -= tap;
+      // where the hand wants to be
+      const phase = t * c.speed * 2 + L.i * 2.3;
+      const tap = Math.max(0, Math.sin(phase)) * c.tap * 55;
+      let foot = yawOnly([ca * (FOOT_R - tap * 0.3), tap, sa * (FOOT_R - tap * 0.3)]);
 
-      let wantWave = (waving && L.i === 4) || (target.lift && L.i === 3);
-      L.wave += ((wantWave ? 1 : 0) - L.wave) * 0.08;
+      const want = (waving && L.i === WAVE_LEG) || (target.lift && L.i === PONDER_LEG);
+      L.wave += ((want ? 1 : 0) - L.wave) * 0.08;
       if (L.wave > 0.01) {
-        const wx = waving ? CX + 150 + Math.sin(t * 9) * 18 : CX + 40;
-        const wy = waving ? 95 + Math.cos(t * 9) * 8 : bodyY - 6;
-        fx += (wx - fx) * L.wave;
-        fy += (wy - fy) * L.wave;
+        let goal;
+        if (waving && L.i === WAVE_LEG) {
+          const s = Math.sin(t * 9);
+          goal = yawOnly([ca * 150 - sa * s * 30, 205 + Math.cos(t * 9) * 8, sa * 150 + ca * s * 30]);
+        } else {
+          goal = yawOnly([ca * 100, by + 30, sa * 100 + 30]); // hand raised in thought
+        }
+        foot = foot.map((v, j) => v + (goal[j] - v) * L.wave);
       }
 
-      const dir = L.i < 2 ? -1 : L.i > 2 ? 1 : (L.wave > 0.5 ? 1 : -1);
-      const [kx, ky] = ik(hx, hy, fx, fy, UPPER, LOWER, dir);
-      L.upper.setAttribute("d", `M${hx},${hy} L${kx},${ky}`);
-      L.lower.setAttribute("d", `M${kx},${ky} L${fx},${fy}`);
-      L.knee.setAttribute("cx", kx); L.knee.setAttribute("cy", ky);
-      L.hip.setAttribute("cx", hx); L.hip.setAttribute("cy", hy);
+      // 2-bone IK in the vertical plane through hip and hand; elbow goes up
+      const dx = foot[0] - hip[0], dz = foot[2] - hip[2];
+      let du = Math.hypot(dx, dz) || 0.001;
+      const ux = dx / du, uz = dz / du;
+      const dv = foot[1] - hip[1];
+      let d = Math.hypot(du, dv);
+      d = Math.min(Math.max(d, Math.abs(UPPER - FORE) + 1), UPPER + FORE - 0.5);
+      const base = Math.atan2(dv, du);
+      const alpha = Math.acos(Math.min(1, Math.max(-1, (UPPER * UPPER + d * d - FORE * FORE) / (2 * UPPER * d))));
+      const e1 = base + alpha, e2 = base - alpha;
+      const ea = Math.sin(e1) > Math.sin(e2) ? e1 : e2;
+      const eu = Math.cos(ea) * UPPER, ev = Math.sin(ea) * UPPER;
+      const elbow = [hip[0] + ux * eu, hip[1] + ev, hip[2] + uz * eu];
 
-      // three-fingered hand at the end of each leg
-      const a = Math.atan2(fy - ky, fx - kx);
-      const spread = 0.45 + L.wave * 0.5 + (tap > 4 ? 0.25 : 0);
-      L.fingers.forEach((f, j) => {
-        const fa = a + (j - 1) * spread;
-        const len = 13;
-        f.setAttribute("d", `M${fx},${fy} L${fx + Math.cos(fa) * len},${fy + Math.sin(fa) * len}`);
+      const H = proj(hip), E = proj(elbow), F = proj(foot);
+      const depth = 1 + ((hip[2] + foot[2]) / 2) * 0.0013;
+      L.upper.setAttribute("d", `M${f1(H[0])},${f1(H[1])}L${f1(E[0])},${f1(E[1])}`);
+      L.fore.setAttribute("d", `M${f1(E[0])},${f1(E[1])}L${f1(F[0])},${f1(F[1])}`);
+      L.upper.setAttribute("stroke-width", f1(17 * depth));
+      L.fore.setAttribute("stroke-width", f1(12 * depth));
+      L.elbow.setAttribute("cx", f1(E[0])); L.elbow.setAttribute("cy", f1(E[1])); L.elbow.setAttribute("r", f1(9.5 * depth));
+      L.wrist.setAttribute("cx", f1(F[0])); L.wrist.setAttribute("cy", f1(F[1])); L.wrist.setAttribute("r", f1(6.5 * depth));
+
+      // three fingers: knuckles on the floor splayed outward; spread up when waving
+      const fa = Math.atan2(foot[2], foot[0] - bx * 0.5);
+      L.fingers.forEach((fe, j) => {
+        const a = fa + (j - 1) * (0.62 + L.wave * 0.3);
+        const lift = L.wave * 16;
+        const mid = [foot[0] + Math.cos(a) * 9, foot[1] + 5 + lift * 0.5, foot[2] + Math.sin(a) * 9];
+        const tip = [foot[0] + Math.cos(a) * 17, foot[1] + lift, foot[2] + Math.sin(a) * 17];
+        const M = proj(mid), T = proj(tip);
+        fe.setAttribute("d", `M${f1(F[0])},${f1(F[1])}L${f1(M[0])},${f1(M[1])}L${f1(T[0])},${f1(T[1])}`);
+        fe.setAttribute("stroke-width", f1(5.5 * depth));
       });
+
+      // legs whose hip is behind the body's centre go behind the shell
+      const front = hip[2] > -10;
+      if (front !== L.front) { L.front = front; (front ? this.frontLegs : this.backLegs).appendChild(L.g); }
     }
 
-    this.shadow.setAttribute("rx", 165 - c.height * 0.4);
-    this.shadow.setAttribute("opacity", 0.35 - c.height * -0.003);
+    // shadow shrinks as he crouches
+    const sc = proj([bx * 0.5, 0, 0]);
+    this.shadow.setAttribute("cx", f1(sc[0])); this.shadow.setAttribute("cy", f1(sc[1] + 4));
+    this.shadow.setAttribute("rx", f1(200 + c.height * 0.1)); this.shadow.setAttribute("ry", f1(84));
     this.zzz.setAttribute("opacity", this.mood === "sleepy" ? (0.4 + 0.4 * Math.sin(t)).toFixed(2) : 0);
-    this.zzz.setAttribute("y", 120 + Math.sin(t * 0.8) * 6);
+    this.zzz.setAttribute("y", f1(110 + Math.sin(t * 0.8) * 6));
 
     requestAnimationFrame(this._loop);
   }
-}
-
-// two-bone inverse kinematics; knee bends outward (dir -1 left, +1 right)
-function ik(hx, hy, fx, fy, a, b, dir) {
-  const dx = fx - hx, dy = fy - hy;
-  let d = Math.hypot(dx, dy);
-  d = Math.min(Math.max(d, Math.abs(a - b) + 1), a + b - 0.5);
-  const base = Math.atan2(dy, dx);
-  const cosA = (a * a + d * d - b * b) / (2 * a * d);
-  const alpha = Math.acos(Math.min(1, Math.max(-1, cosA)));
-  // pick the solution whose knee sits higher/outward
-  const ang = dir > 0 ? base - alpha : base + alpha;
-  return [hx + Math.cos(ang) * a, hy + Math.sin(ang) * a];
 }

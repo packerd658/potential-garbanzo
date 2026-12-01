@@ -40,12 +40,12 @@ body::after { /* mood tint */
   transition: filter 2s;
 }
 .rocky-svg { width: 100%; height: 100%; max-width: 100%; overflow: visible; }
-.leg { stroke: url(#legGrad); stroke: #594c41; stroke-linecap: round; fill: none; }
-.leg.upper { stroke-width: 15; }
-.leg.lower { stroke-width: 11; stroke: #4b4038; }
-.joint { fill: #3e352e; stroke: #2c2520; stroke-width: 2; }
-.finger { stroke: #3a312a; stroke-width: 5; stroke-linecap: round; }
-.shadow { fill: #000; opacity: .35; filter: blur(4px); }
+.leg { stroke-linecap: round; fill: none; }
+.leg.upper { stroke: #5e5045; }
+.leg.fore { stroke: #4d4138; }
+.joint { fill: #43392f; stroke: #2a231d; stroke-width: 1.5; }
+.finger { stroke: #3d332b; stroke-linecap: round; stroke-linejoin: round; fill: none; }
+.crack { stroke: #2a221c; stroke-width: 1.4; fill: none; stroke-linecap: round; opacity: .7; }
 .ring {
   fill: none; stroke-width: 2.5; opacity: 0;
   transform-box: fill-box; transform-origin: center;
