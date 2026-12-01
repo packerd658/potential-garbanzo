@@ -176,6 +176,8 @@ export class WakeWord {
     // timeouts and "no speech" are normal; anything else is worth reporting once
     if (["timeout", "wake-word-timeout", "stt-no-text-recognized", "stt-stream-failed", "stt-no-audio"].includes(code)) return;
     this.failures++;
+    // a fresh conversation avoids being stuck on a broken/foreign one
+    if (/^intent-/.test(code)) this.conversationId = undefined;
     if (this.failures === 1 || this.failures % 10 === 0) this.cb.onError?.(code, message);
   }
 }

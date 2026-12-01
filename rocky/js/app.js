@@ -378,14 +378,24 @@ const ears = native && native.startMic && S.wakeWord && !demo ? new WakeWord(ha,
     else say(S.rockifyReplies ? rockify(text) : text || pick(LINES.noUnderstand), mood);
     if (!error && /excited|amaz|great|awesome/i.test(text)) body.wave(2);
   },
-  onError(code) {
-    const msg = {
-      "wake-engine-missing": "House brain has no wake word engine. Install openWakeWord, question?",
-      "wake-provider-missing": "House brain has no wake word engine. Install openWakeWord, question?",
-      "pipeline-not-found": "I cannot find voice pipeline. Check settings.",
-      "stt-provider-missing": "House brain has no ears. Set speech to text in voice assistant.",
-    }[code] || "Problem with listening: " + String(code).replace(/-/g, " ") + ".";
-    say(msg, "sad");
+  onError(code, message) {
+    // [what Rocky says, what the on-screen note explains]
+    const known = {
+      "wake-engine-missing": ["House brain has no wake word engine. Install openWakeWord, question?", "Install the openWakeWord add-on and add a streaming wake word to your voice assistant."],
+      "wake-provider-missing": ["House brain has no wake word engine. Install openWakeWord, question?", "Install the openWakeWord add-on and add a streaming wake word to your voice assistant."],
+      "pipeline-not-found": ["I cannot find voice pipeline. Check settings.", "The voice assistant set in Rocky doesn't exist. Clear wakePipeline or pick another assistant."],
+      "stt-provider-missing": ["House brain has no ears. Set speech to text in voice assistant.", "Set a speech-to-text engine (Whisper / Speech-to-Phrase) in your voice assistant."],
+      "stt-stream-failed": ["I heard you, but house brain ears failed.", "Speech-to-text failed. Check the Whisper / Speech-to-Phrase add-on is running."],
+      "intent-failed": ["I heard you, but house brain thinking part broke. Check logs, question?",
+        "Home Assistant's conversation agent crashed. In HA open Settings → System → Logs and search for \"intent recognition\" to see why (often an AI agent's API key, credit or model problem). Test it by typing a question in HA's Assist chat."],
+      "intent-not-supported": ["House brain cannot do that.", "The conversation agent doesn't support this request or language."],
+      "intent-busy": ["House brain is busy. Try again soon.", "The conversation agent is still answering a previous question."],
+      "intent-unauthorized": ["House brain says I am not allowed.", "Rocky's token isn't allowed to continue that conversation. Try again; he'll start a new one."],
+      "tts-failed": ["I know answer, but my voice broke.", "Text-to-speech failed. Check the TTS engine (e.g. Wyoming Android TTS) in your voice assistant."],
+      "tts-not-supported": ["My voice not support this language.", "The text-to-speech engine doesn't support the assistant's language or voice."],
+    }[code];
+    say(known ? known[0] : "Problem with listening: " + String(code).replace(/-/g, " ") + ".", "sad");
+    subtitleNote((known ? known[1] : "Voice pipeline error.") + ` [${code}${message ? ": " + message : ""}]`);
   },
   onState(st) { $("mic").dataset.state = st; },
 }) : null;
