@@ -1,9 +1,14 @@
 package com.rocky.deskbot
 
 import android.Manifest
+import android.annotation.SuppressLint
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.media.AudioFormat
+import android.media.AudioRecord
+import android.media.MediaRecorder
+import android.util.Base64
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -28,6 +33,10 @@ class RockyBridge(private val activity: MainActivity, private val web: WebView) 
 
     private var recognizer: SpeechRecognizer? = null
     private var pendingListenLang: String? = null
+    private var pendingMic = false
+
+    @Volatile private var micThread: Thread? = null
+    @Volatile private var micOn = false
 
     private var tts: TextToSpeech? = null
     private var ttsReady = false
@@ -63,6 +72,10 @@ class RockyBridge(private val activity: MainActivity, private val web: WebView) 
     }
 
     fun onMicPermission(granted: Boolean) {
+        if (pendingMic) {
+            pendingMic = false
+            if (granted) startMicNow() else emit("mic", "type" to "denied")
+        }
         val lang = pendingListenLang ?: return
         pendingListenLang = null
         if (granted) startRecognizer(lang)
@@ -118,6 +131,67 @@ class RockyBridge(private val activity: MainActivity, private val web: WebView) 
     @JavascriptInterface
     fun stopListening() = main.post { recognizer?.stopListening() }
 
+    // ---------- raw microphone stream (for the HA wake word pipeline) ----------
+
+    /** Streams 16 kHz mono 16-bit PCM to window.__rockyMic(base64) in ~100 ms chunks. */
+    @JavascriptInterface
+    fun startMic() = main.post {
+        if (micOn) return@post
+        if (activity.checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            pendingMic = true
+            activity.requestMic()
+            return@post
+        }
+        startMicNow()
+    }
+
+    @SuppressLint("MissingPermission")
+    private fun startMicNow() {
+        if (micOn) return
+        val rate = 16000
+        val minBuf = AudioRecord.getMinBufferSize(rate, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT)
+        val rec = try {
+            AudioRecord(MediaRecorder.AudioSource.VOICE_RECOGNITION, rate, AudioFormat.CHANNEL_IN_MONO,
+                AudioFormat.ENCODING_PCM_16BIT, maxOf(minBuf, rate * 2))
+        } catch (e: Exception) { null }
+        if (rec == null || rec.state != AudioRecord.STATE_INITIALIZED) {
+            rec?.release()
+            emit("mic", "type" to "error", "text" to "microphone busy or unavailable")
+            return
+        }
+        micOn = true
+        emit("mic", "type" to "started")
+        micThread = Thread {
+            val chunk = ByteArray(3200) // 100 ms
+            try {
+                rec.startRecording()
+                while (micOn) {
+                    var got = 0
+                    while (got < chunk.size && micOn) {
+                        val n = rec.read(chunk, got, chunk.size - got)
+                        if (n <= 0) break
+                        got += n
+                    }
+                    if (got == 0) continue
+                    val b64 = Base64.encodeToString(chunk, 0, got, Base64.NO_WRAP)
+                    main.post { web.evaluateJavascript("window.__rockyMic&&window.__rockyMic('$b64')", null) }
+                }
+            } catch (e: Exception) {
+                emit("mic", "type" to "error", "text" to (e.message ?: "mic error"))
+            } finally {
+                runCatching { rec.stop() }
+                rec.release()
+                micOn = false
+            }
+        }.apply { name = "rocky-mic"; start() }
+    }
+
+    @JavascriptInterface
+    fun stopMic() {
+        micOn = false
+        micThread = null
+    }
+
     // ---------- speech out ----------
 
     @JavascriptInterface
@@ -167,6 +241,7 @@ class RockyBridge(private val activity: MainActivity, private val web: WebView) 
     }
 
     fun shutdown() {
+        stopMic()
         recognizer?.destroy()
         tts?.shutdown()
     }

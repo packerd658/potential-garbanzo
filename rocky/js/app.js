@@ -5,6 +5,7 @@ import { Body } from "./body.js";
 import { Face } from "./face.js";
 import { LINES, pick, rockify, guessMood, Reactions } from "./brain.js";
 import { native, onNative } from "./native.js";
+import { WakeWord } from "./wakeword.js";
 
 // ---------- settings ----------
 const STORE = "rocky.settings";
@@ -50,12 +51,29 @@ function setMood(m, holdSec = 0) {
 const subtitle = $("subtitle");
 let subTimer;
 let sayQueue = Promise.resolve();
-function say(text, mood = "happy") {
+function say(text, mood = "happy", opts = {}) {
   lastActivity = Date.now();
-  sayQueue = sayQueue.then(() => sayNow(text, mood)).catch(() => {});
+  sayQueue = sayQueue.then(async () => {
+    ears?.pause(true); // don't let the mic hear Rocky talking
+    try { await sayNow(text, mood, opts); } finally { ears?.pause(false); }
+  }).catch(() => {});
   return sayQueue;
 }
-async function sayNow(text, mood) {
+
+// play a reply recorded by HA's text-to-speech, moving the mouth meanwhile
+function playAudio(url) {
+  return new Promise((resolve) => {
+    const a = new Audio(url);
+    const talk = setInterval(() => body.note(60 + Math.random() * 12, 0.1), 150);
+    const done = () => { clearInterval(talk); clearTimeout(t); resolve(); };
+    const t = setTimeout(done, 90000);
+    a.onended = done;
+    a.onerror = done;
+    a.play().catch(done);
+  });
+}
+
+async function sayNow(text, mood, opts = {}) {
   setMood(mood);
   subtitle.textContent = "";
   subtitle.classList.add("show");
@@ -66,7 +84,12 @@ async function sayNow(text, mood) {
     subtitle.textContent = text.slice(0, ++i);
     if (i >= text.length) clearInterval(type);
   }, 28);
-  await voice.say(text, mood);
+  if (opts.audioUrl) {
+    await voice.chords(text, mood);
+    await playAudio(opts.audioUrl);
+  } else {
+    await voice.say(text, mood);
+  }
   clearInterval(type);
   subtitle.textContent = text;
   subTimer = setTimeout(() => subtitle.classList.remove("show"), 5000);
@@ -175,6 +198,12 @@ onNative("listen", (ev) => {
 });
 
 function listen() {
+  if (ears?.running && ha.connected) {
+    voice.stopAll?.();
+    setMood("listening");
+    ears.talkNow();
+    return;
+  }
   if (satellite && ha.connected) {
     // let the Wyoming satellite do the listening; HA answers through it
     setMood("listening");
@@ -276,9 +305,50 @@ function onSatelliteState(st) {
   } else if (["listening", "curious"].includes(body.mood)) setMood(isNight() ? "sleepy" : "idle");
 }
 
+// ---------- wake word (Android app: phone mic -> HA Assist pipeline) ----------
+const ears = native && native.startMic && S.wakeWord && !demo ? new WakeWord(ha, S, {
+  onWake() {
+    wakeQuietly();
+    lastActivity = Date.now();
+    voice.chirp("listen");
+    setMood("listening");
+    $("heard").classList.add("show");
+    $("heard").textContent = "…";
+  },
+  onHeard(text) {
+    $("heard").textContent = text || "…";
+    setTimeout(() => $("heard").classList.remove("show"), 2500);
+    setMood(text ? "curious" : "idle");
+  },
+  onReply({ text, audioUrl, error }) {
+    const mood = error ? "sad" : guessMood(text || "");
+    if (audioUrl) say(text || "…", mood, { audioUrl });
+    else say(S.rockifyReplies ? rockify(text) : text || pick(LINES.noUnderstand), mood);
+    if (!error && /excited|amaz|great|awesome/i.test(text)) body.wave(2);
+  },
+  onError(code) {
+    const msg = {
+      "wake-engine-missing": "House brain has no wake word engine. Install openWakeWord, question?",
+      "wake-provider-missing": "House brain has no wake word engine. Install openWakeWord, question?",
+      "pipeline-not-found": "I cannot find voice pipeline. Check settings.",
+      "stt-provider-missing": "House brain has no ears. Set speech to text in voice assistant.",
+    }[code] || "Problem with listening: " + String(code).replace(/-/g, " ") + ".";
+    say(msg, "sad");
+  },
+  onState(st) { $("mic").dataset.state = st; },
+}) : null;
+onNative("mic", (ev) => {
+  if (ev.type === "denied") say("I need microphone permission to hear wake word.", "sad");
+  if (ev.type === "error") say("My ears not work. Microphone busy, question?", "sad");
+});
+
 ha.on("status", (s) => {
   setStatus(s);
   if (s === "connected") findSatellite();
+  if (ears) {
+    if (s === "connected") { ears._finishRun(); ears.running ? ears._next() : ears.start(); }
+    else ears._finishRun();
+  }
   if (s === "connected") { if (awake) say(pick(LINES.connected), "happy"); }
   else if (s === "disconnected") say(pick(LINES.disconnected), "sad");
   else if (s === "auth_invalid") { say("House brain say my token is bad. Check settings.", "sad"); }
@@ -341,6 +411,8 @@ function openSettings() {
   $("sUrl").value = local.haUrl ?? S.haUrl ?? "";
   $("sUrl").placeholder = native || !location.protocol.startsWith("http") ? "http://homeassistant.local:8123" : location.origin;
   $("bootRow").hidden = !native;
+  $("wakeRow").hidden = !(native && native.startMic);
+  $("sWake").checked = !!S.wakeWord;
   if (native) $("sBoot").checked = native.getLaunchOnBoot();
   $("sToken").value = local.token || "";
   $("sAgent").value = S.conversationAgent || "";
@@ -366,6 +438,7 @@ $("sSave").addEventListener("click", () => {
     rockifyReplies: $("sRockify").checked,
     chordVolume: parseFloat($("sVol").value),
     style: $("sStyle").value,
+    wakeWord: $("sWake").checked,
   });
   save(local);
   if (native) native.setLaunchOnBoot($("sBoot").checked);

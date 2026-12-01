@@ -22,6 +22,12 @@ export default {
   // Speak Rocky's own lines through the satellite (HA's TTS, e.g. Piper)
   // instead of the phone's TTS engine.
   speakViaSatellite: true,
+
+  // Android app only: Rocky streams the phone mic to Home Assistant and HA's
+  // openWakeWord add-on listens for the wake word set in your voice pipeline
+  // (e.g. a custom "hey_rocky"). See homeassistant/wake_word.md.
+  wakeWord: true,
+  wakePipeline: "", // pipeline id; blank = your preferred pipeline
   // Rewrite plain HA replies into Rocky-speak (turn off if your agent already talks like Rocky).
   rockifyReplies: true,
 

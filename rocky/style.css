@@ -65,6 +65,9 @@ body::after { /* mood tint */
 #status[data-state="connected"] { background: #4cd07a; }
 #status[data-state="disconnected"], #status[data-state="auth_invalid"] { background: #e0533d; }
 #status[data-state="demo"] { background: #7f8fb5; }
+#mic { display: none; font-size: .7em; color: #5ff0d0; opacity: .5; }
+#mic[data-state="waiting"] { display: inline; }
+#mic[data-state="listening"] { display: inline; opacity: 1; }
 #gear {
   margin-left: auto; background: none; border: 0; color: var(--muted);
   font-size: 1.4em; padding: 6px 4px; opacity: .45; cursor: pointer;

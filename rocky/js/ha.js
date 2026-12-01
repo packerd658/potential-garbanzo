@@ -95,6 +95,34 @@ export class HomeAssistant {
 
   getStates() { return this.send({ type: "get_states" }); }
 
+  // Start an Assist pipeline run. Events stream to onEvent({type, data}).
+  // Returns the run's message id (pass it to endRun when finished).
+  async runPipeline(payload, onEvent) {
+    const id = this.id;
+    this.subs.set(id, onEvent);
+    try {
+      await this.send({ type: "assist_pipeline/run", ...payload });
+    } catch (e) {
+      this.subs.delete(id);
+      throw e;
+    }
+    return id;
+  }
+
+  endRun(id) { this.subs.delete(id); }
+
+  // Binary audio frame for a pipeline run: [handler id byte][PCM16 bytes].
+  // An empty payload tells HA the audio stream has ended.
+  sendAudio(handlerId, bytes) {
+    if (!this.connected || this.ws.readyState !== 1) return;
+    const buf = new Uint8Array(1 + (bytes ? bytes.length : 0));
+    buf[0] = handlerId;
+    if (bytes) buf.set(bytes, 1);
+    this.ws.send(buf);
+  }
+
+  url(path) { return /^https?:/.test(path) ? path : this.baseUrl + path; }
+
   callService(domain, service, service_data = {}) {
     return this.send({ type: "call_service", domain, service, service_data });
   }
