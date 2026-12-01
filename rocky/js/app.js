@@ -165,6 +165,7 @@ let nativeHeard = "";
 onNative("listen", (ev) => {
   if (ev.type === "partial" || ev.type === "final") $("heard").textContent = ev.text;
   if (ev.type === "final") nativeHeard = ev.text;
+  if (ev.type === "error" && ev.text === "no recognizer") say("No ears on this phone. Say wake word to satellite, friend.", "sad");
   if (ev.type === "denied") say("I need permission for microphone. Ask again, question?", "sad");
   if (ev.type === "end") {
     setTimeout(() => $("heard").classList.remove("show"), 1500);
@@ -174,6 +175,14 @@ onNative("listen", (ev) => {
 });
 
 function listen() {
+  if (satellite && ha.connected) {
+    // let the Wyoming satellite do the listening; HA answers through it
+    setMood("listening");
+    ha.callService("assist_satellite", "start_conversation", {
+      entity_id: satellite, start_message: pick(["Yes, question?", "I listen, friend."]), preannounce: false,
+    }).catch(() => say("Say wake word, friend. I am listening.", "curious"));
+    return;
+  }
   if (native) {
     nativeHeard = "";
     voice.chirp("listen");
@@ -227,8 +236,49 @@ function setStatus(s) {
   $("status").title = s;
 }
 
+// ---------- Wyoming / Assist satellite ----------
+let satellite = null;
+let satTalk = null;
+async function findSatellite() {
+  satellite = S.satelliteEntity || null;
+  if (!satellite) {
+    try {
+      const sats = (await ha.getStates()).filter((s) => s.entity_id.startsWith("assist_satellite."));
+      const named = sats.find((s) => /s8|rocky|desk/i.test(s.entity_id));
+      satellite = named ? named.entity_id : sats.length === 1 ? sats[0].entity_id : null;
+    } catch {}
+  }
+  $("status").title = satellite ? "connected · " + satellite : "connected";
+}
+
+async function announce(text) {
+  const data = { entity_id: satellite, message: text };
+  const timeout = new Promise((r) => setTimeout(r, 30000));
+  try {
+    await Promise.race([ha.callService("assist_satellite", "announce", { ...data, preannounce: false }), timeout]);
+  } catch {
+    // older HA versions don't know "preannounce"
+    try { await Promise.race([ha.callService("assist_satellite", "announce", data), timeout]); }
+    catch { await voice.tts(text); }
+  }
+}
+voice.ttsOverride = (text) => (satellite && S.speakViaSatellite && ha.connected ? announce(text) : voice.tts(text));
+
+function onSatelliteState(st) {
+  clearInterval(satTalk);
+  satTalk = null;
+  if (st === "listening") { wakeQuietly(); lastActivity = Date.now(); setMood("listening"); }
+  else if (st === "processing") setMood("curious");
+  else if (st === "responding") {
+    if (["listening", "curious", "idle", "sleepy"].includes(body.mood)) setMood("happy");
+    // move the mouth / vent while the satellite is speaking
+    satTalk = setInterval(() => body.note(60 + Math.random() * 12, 0.1), 150);
+  } else if (["listening", "curious"].includes(body.mood)) setMood(isNight() ? "sleepy" : "idle");
+}
+
 ha.on("status", (s) => {
   setStatus(s);
+  if (s === "connected") findSatellite();
   if (s === "connected") { if (awake) say(pick(LINES.connected), "happy"); }
   else if (s === "disconnected") say(pick(LINES.disconnected), "sad");
   else if (s === "auth_invalid") { say("House brain say my token is bad. Check settings.", "sad"); }
@@ -248,6 +298,7 @@ ha.subscribe("rocky_say", (ev) => {
 ha.subscribe("rocky_mood", (ev) => setMood(ev.data?.mood || "idle", ev.data?.seconds || 6));
 
 ha.subscribe("state_changed", (ev) => {
+  if (satellite && ev.data?.entity_id === satellite) { onSatelliteState(ev.data.new_state?.state); return; }
   const r = reactions.match(ev);
   if (!r) return;
   if (isNight() && r.mood !== "alarm") return; // only alarms wake him at night
@@ -276,7 +327,7 @@ function wake() {
 $("tapToWake").addEventListener("pointerdown", (e) => { e.stopPropagation(); wake(); });
 body.setMood(isNight() ? "sleepy" : "idle");
 // the Android app allows audio without a tap, so wake up straight away
-if (native) setTimeout(wake, 600);
+if (native || params.has("autowake")) setTimeout(wake, 600);
 
 let wakeLock;
 async function requestWakeLock() {
@@ -293,6 +344,8 @@ function openSettings() {
   if (native) $("sBoot").checked = native.getLaunchOnBoot();
   $("sToken").value = local.token || "";
   $("sAgent").value = S.conversationAgent || "";
+  $("sSat").value = local.satelliteEntity || "";
+  $("sSatSpeak").checked = !!S.speakViaSatellite;
   $("sWeather").value = S.weatherEntity || "";
   $("sTts").checked = !!S.translatorVoice;
   $("sRockify").checked = !!S.rockifyReplies;
@@ -306,6 +359,8 @@ $("sSave").addEventListener("click", () => {
     haUrl: $("sUrl").value.trim(),
     token: $("sToken").value.trim(),
     conversationAgent: $("sAgent").value.trim(),
+    satelliteEntity: $("sSat").value.trim(),
+    speakViaSatellite: $("sSatSpeak").checked,
     weatherEntity: $("sWeather").value.trim(),
     translatorVoice: $("sTts").checked,
     rockifyReplies: $("sRockify").checked,

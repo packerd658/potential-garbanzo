@@ -11,7 +11,7 @@ export class HomeAssistant {
     this.backoff = 1000;
   }
 
-  on(evt, cb) { (this.listeners[evt] ||= []).push(cb); }
+  on(evt, cb) { (this.listeners[evt] = this.listeners[evt] || []).push(cb); }
   emit(evt, ...a) { (this.listeners[evt] || []).forEach((cb) => cb(...a)); }
 
   connect(baseUrl, token) {

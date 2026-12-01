@@ -13,6 +13,15 @@ export default {
   // Blank = HA default agent. Use e.g. "conversation.claude" if you set up
   // an LLM agent with the Rocky prompt from homeassistant/rocky_prompt.md.
   conversationAgent: "",
+
+  // Wyoming / Assist satellite running on the same phone. Blank = auto-detect
+  // (used if there is exactly one assist_satellite.* entity, or one whose id
+  // contains "s8", "rocky" or "desk"). Rocky's face follows the satellite
+  // (listening / thinking / talking) and hold-to-talk starts a conversation on it.
+  satelliteEntity: "",
+  // Speak Rocky's own lines through the satellite (HA's TTS, e.g. Piper)
+  // instead of the phone's TTS engine.
+  speakViaSatellite: true,
   // Rewrite plain HA replies into Rocky-speak (turn off if your agent already talks like Rocky).
   rockifyReplies: true,
 

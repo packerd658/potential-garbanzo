@@ -55,7 +55,7 @@ export class Voice {
 
   async _say(text, mood) {
     await this.chords(text, mood);
-    if (this.s.translatorVoice) await this.tts(text);
+    if (this.s.translatorVoice) await (this.ttsOverride ? this.ttsOverride(text) : this.tts(text));
   }
 
   async chords(text, mood) {

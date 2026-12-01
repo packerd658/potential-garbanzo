@@ -17,7 +17,7 @@ window.__rockyNative = (ev) => {
   (handlers[ev.kind] || []).forEach((cb) => cb(ev));
 };
 
-export const onNative = (kind, cb) => (handlers[kind] ||= []).push(cb);
+export const onNative = (kind, cb) => (handlers[kind] = handlers[kind] || []).push(cb);
 
 export function nativeSpeak(text, { lang, pitch, rate }) {
   const id = String(++seq);

@@ -36,7 +36,41 @@ homeassistant/
 esphome/rocky-base.yaml     optional servo turntable so he can physically wiggle
 ```
 
-## Android app (recommended)
+## Phones without Google (Fully Kiosk + Wyoming satellite)
+
+If the phone runs Fully Kiosk Browser and a Wyoming voice satellite with no Google apps, let
+the satellite do the voice work:
+
+- **Rocky follows the satellite.** He auto-detects the `assist_satellite.*` entity (or set it in
+  Settings). When you say the wake word his face goes to *listening*, then *thinking*, and
+  his mouth moves while the satellite speaks HA's answer.
+- **His own lines are spoken through the satellite.** Reactions, greetings and `rocky_say`
+  are sent with `assist_satellite.announce`, so you hear HA's voice (for example Piper) and
+  the phone doesn't need a TTS engine.
+- **Holding the screen** starts a conversation on the satellite with
+  `assist_satellite.start_conversation`, so you can talk without the wake word.
+- The phone's microphone stays with the satellite. Rocky never opens it in this mode.
+
+**Fully Kiosk setup (no APK needed)**
+1. Copy `rocky/` to `/config/www/rocky/` on HA (see step 1 below).
+2. Fully → Settings → **Start URL**: `http://<ha>:8123/local/rocky/index.html?autowake=1`
+3. **Web Content Settings:** turn on *Autoplay videos* (this also allows Web Audio).
+4. **Device Management:** turn on *Keep screen on* and *Launch on boot*. Set the orientation to
+   landscape.
+5. Open the page, tap ⚙ and paste a long-lived token.
+6. Recommended: use **Aurora Store** to update **Android System WebView**, the browser engine
+   Fully uses.
+
+To use the APK instead, install it with a file manager from F-Droid (for example *Material
+Files*) or `adb install`. Then turn off *Launch on boot* in Fully so the two kiosks don't
+fight over the screen.
+
+Announcements and `start_conversation` need a recent Home Assistant and a satellite that
+supports them. If an announce fails, Rocky falls back to the phone's TTS. Without Google,
+the phone may not have a TTS engine; install *RHVoice* from F-Droid or untick *Translator
+voice*.
+
+## Android app
 
 `android/` is a small Kotlin app that bundles the web app and adds native features:
 
