@@ -3,6 +3,7 @@ import { HomeAssistant } from "./ha.js";
 import { Voice } from "./voice.js";
 import { Body } from "./body.js";
 import { LINES, pick, rockify, guessMood, Reactions } from "./brain.js";
+import { native, onNative } from "./native.js";
 
 // ---------- settings ----------
 const STORE = "rocky.settings";
@@ -13,12 +14,22 @@ const S = { ...defaults, ...local };
 
 const $ = (id) => document.getElementById(id);
 const body = new Body($("stage"));
+if (native) {
+  // dim the real screen while he sleeps
+  const setMoodRaw = body.setMood.bind(body);
+  let dim = null;
+  body.setMood = (m) => {
+    setMoodRaw(m);
+    const want = m === "sleepy";
+    if (want !== dim) { dim = want; native.setBrightness(want ? 0.03 : -1); }
+  };
+}
 const voice = new Voice(S);
 voice.onNote = (m, d) => body.note(m, d);
 const ha = new HomeAssistant();
 const reactions = new Reactions(S.reactions || []);
 const params = new URLSearchParams(location.search);
-const demo = params.has("demo") || !S.token;
+const demo = params.has("demo") || !S.token || (native && !S.haUrl);
 
 let awake = false;
 let lastActivity = Date.now();
@@ -147,7 +158,28 @@ async function report() {
 
 // ---------- listening (hold to talk) ----------
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+let nativeHeard = "";
+onNative("listen", (ev) => {
+  if (ev.type === "partial" || ev.type === "final") $("heard").textContent = ev.text;
+  if (ev.type === "final") nativeHeard = ev.text;
+  if (ev.type === "denied") say("I need permission for microphone. Ask again, question?", "sad");
+  if (ev.type === "end") {
+    setTimeout(() => $("heard").classList.remove("show"), 1500);
+    if (nativeHeard) handleUtterance(nativeHeard);
+    else setMood("idle");
+  }
+});
+
 function listen() {
+  if (native) {
+    nativeHeard = "";
+    voice.chirp("listen");
+    setMood("listening");
+    $("heard").classList.add("show");
+    $("heard").textContent = "…";
+    native.listen(S.language || "en");
+    return;
+  }
   if (!SR || !window.isSecureContext) { say(pick(LINES.listenFail), "sad"); return; }
   const rec = new SR();
   rec.lang = S.language || "en";
@@ -240,6 +272,8 @@ function wake() {
 }
 $("tapToWake").addEventListener("pointerdown", (e) => { e.stopPropagation(); wake(); });
 body.setMood(isNight() ? "sleepy" : "idle");
+// the Android app allows audio without a tap, so wake up straight away
+if (native) setTimeout(wake, 600);
 
 let wakeLock;
 async function requestWakeLock() {
@@ -251,7 +285,9 @@ document.addEventListener("visibilitychange", () => { if (document.visibilitySta
 const panel = $("settings");
 function openSettings() {
   $("sUrl").value = local.haUrl ?? S.haUrl ?? "";
-  $("sUrl").placeholder = location.protocol.startsWith("http") ? location.origin : "http://homeassistant.local:8123";
+  $("sUrl").placeholder = native || !location.protocol.startsWith("http") ? "http://homeassistant.local:8123" : location.origin;
+  $("bootRow").hidden = !native;
+  if (native) $("sBoot").checked = native.getLaunchOnBoot();
   $("sToken").value = local.token || "";
   $("sAgent").value = S.conversationAgent || "";
   $("sWeather").value = S.weatherEntity || "";
@@ -272,10 +308,13 @@ $("sSave").addEventListener("click", () => {
     chordVolume: parseFloat($("sVol").value),
   });
   save(local);
+  if (native) native.setLaunchOnBoot($("sBoot").checked);
   location.reload();
 });
 $("sTest").addEventListener("click", () => { voice.unlock(); voice.say("Test test. I am " + S.name + ". Sound good, question?", "happy"); });
 $("sClose").addEventListener("click", () => panel.close());
+// Android back button toggles settings
+window.rockyBack = () => (panel.open ? panel.close() : openSettings());
 
 // ---------- demo mode: fake house events ----------
 if (demo) {

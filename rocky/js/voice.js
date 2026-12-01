@@ -1,5 +1,6 @@
 // Rocky's voice: every word becomes a short musical chord (WebAudio),
 // then an optional "translator" reads the English with Android TTS.
+import { native, nativeSpeak } from "./native.js";
 
 const PENTA = [0, 2, 4, 7, 9]; // major pentatonic offsets
 const MOOD_SHAPE = {
@@ -102,6 +103,7 @@ export class Voice {
   }
 
   tts(text) {
+    if (native) return nativeSpeak(text, { lang: this.s.language, pitch: this.s.ttsPitch, rate: this.s.ttsRate });
     if (!window.speechSynthesis) return Promise.resolve();
     return new Promise((resolve) => {
       const u = new SpeechSynthesisUtterance(text);

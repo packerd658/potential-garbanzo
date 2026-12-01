@@ -31,6 +31,43 @@ homeassistant/
 esphome/rocky-base.yaml     optional servo turntable so he can physically wiggle
 ```
 
+## Android app (recommended)
+
+`android/` is a small Kotlin app that bundles the web app and adds native features:
+
+- **Hold-to-talk works on plain `http://` Home Assistant.** It uses Android's speech
+  recognizer, so you don't need HTTPS or Chrome.
+- **Native text-to-speech** for the translator voice.
+- **Full-screen kiosk mode:** no status or navigation bars, landscape, screen kept on, wakes
+  over the lock screen.
+- **Dims the screen at night** while he sleeps.
+- **Starts on boot** (tick it in Settings).
+- **Back button** opens and closes Settings, so he can't be closed by accident.
+- Runs on Android 7 and newer, including the S8+ on Android 9.
+
+**Install on the S8+**
+1. Get `app-release.apk` from the repo's **Actions → Build Rocky APK → rocky-apk** artifact,
+   or build it yourself (below).
+2. Copy it to the phone and open it. Allow "Install unknown apps" for your file manager
+   when asked.
+3. Open Rocky, press **Back** (or ⚙), and enter your HA URL (`http://192.168.x.x:8123`) and
+   a long-lived token. Tick *Start Rocky when the phone boots*.
+4. The first time you hold to talk, Android asks for microphone access.
+
+**Build it yourself** (JDK 17+, Android SDK):
+
+```bash
+cd android && ./gradlew assembleRelease
+```
+
+The APK lands in `android/app/build/outputs/apk/release/`. Without an
+`android/keystore.properties` file (`storeFile`, `storePassword`, `keyAlias`, `keyPassword`) it
+is signed with the debug key. That works, but APKs from different machines can't update each
+other, so uninstall the old one first. Changes to `rocky/` get bundled into the APK automatically.
+
+The rest of this README covers running it as a plain web page instead, which needs no
+install. Everything from step 3 on applies to the app too.
+
 ## 1. Put it on Home Assistant
 
 1. Copy the `rocky/` folder to `/config/www/rocky/` on your HA box (File editor, Samba or

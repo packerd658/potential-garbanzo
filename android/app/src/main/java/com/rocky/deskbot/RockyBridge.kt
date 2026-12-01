@@ -1,0 +1,178 @@
+package com.rocky.deskbot
+
+import android.Manifest
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.speech.RecognitionListener
+import android.speech.RecognizerIntent
+import android.speech.SpeechRecognizer
+import android.speech.tts.TextToSpeech
+import android.speech.tts.UtteranceProgressListener
+import android.webkit.JavascriptInterface
+import android.webkit.WebView
+import org.json.JSONObject
+import java.util.Locale
+
+/**
+ * Exposed to the page as window.RockyAndroid.
+ * Results go back to JS through window.__rockyNative({kind, ...}).
+ */
+class RockyBridge(private val activity: MainActivity, private val web: WebView) {
+
+    private val main = Handler(Looper.getMainLooper())
+    private val prefs = activity.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+
+    private var recognizer: SpeechRecognizer? = null
+    private var pendingListenLang: String? = null
+
+    private var tts: TextToSpeech? = null
+    private var ttsReady = false
+    private val ttsQueue = mutableListOf<() -> Unit>()
+
+    init {
+        tts = TextToSpeech(activity) { status ->
+            main.post {
+                ttsReady = status == TextToSpeech.SUCCESS
+                ttsQueue.forEach { it() }
+                ttsQueue.clear()
+            }
+        }
+        tts?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+            override fun onStart(id: String) {}
+            override fun onDone(id: String) = emit("ttsDone", "id" to id)
+            @Deprecated("Deprecated in Java")
+            override fun onError(id: String) = emit("ttsDone", "id" to id)
+            override fun onError(id: String, errorCode: Int) = emit("ttsDone", "id" to id)
+        })
+    }
+
+    // ---------- speech in ----------
+
+    @JavascriptInterface
+    fun listen(lang: String) = main.post {
+        if (activity.checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            pendingListenLang = lang
+            activity.requestMic()
+            return@post
+        }
+        startRecognizer(lang)
+    }
+
+    fun onMicPermission(granted: Boolean) {
+        val lang = pendingListenLang ?: return
+        pendingListenLang = null
+        if (granted) startRecognizer(lang)
+        else {
+            emit("listen", "type" to "denied")
+            emit("listen", "type" to "end")
+        }
+    }
+
+    private fun startRecognizer(lang: String) {
+        if (!SpeechRecognizer.isRecognitionAvailable(activity)) {
+            emit("listen", "type" to "error", "text" to "no recognizer")
+            emit("listen", "type" to "end")
+            return
+        }
+        recognizer?.destroy()
+        val rec = SpeechRecognizer.createSpeechRecognizer(activity)
+        recognizer = rec
+        rec.setRecognitionListener(object : RecognitionListener {
+            override fun onReadyForSpeech(params: Bundle?) = emit("listen", "type" to "ready")
+            override fun onBeginningOfSpeech() {}
+            override fun onRmsChanged(rmsdB: Float) {}
+            override fun onBufferReceived(buffer: ByteArray?) {}
+            override fun onEndOfSpeech() {}
+            override fun onEvent(eventType: Int, params: Bundle?) {}
+
+            override fun onPartialResults(partial: Bundle) {
+                best(partial)?.let { emit("listen", "type" to "partial", "text" to it) }
+            }
+
+            override fun onResults(results: Bundle) {
+                best(results)?.let { emit("listen", "type" to "final", "text" to it) }
+                emit("listen", "type" to "end")
+            }
+
+            override fun onError(error: Int) {
+                emit("listen", "type" to "error", "code" to error)
+                emit("listen", "type" to "end")
+            }
+        })
+        val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE, lang)
+            putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
+            putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
+        }
+        rec.startListening(intent)
+    }
+
+    private fun best(b: Bundle): String? =
+        b.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()?.takeIf { it.isNotBlank() }
+
+    @JavascriptInterface
+    fun stopListening() = main.post { recognizer?.stopListening() }
+
+    // ---------- speech out ----------
+
+    @JavascriptInterface
+    fun speak(text: String, lang: String, pitch: Float, rate: Float, id: String) = main.post {
+        val job: () -> Unit = {
+            val engine = tts
+            if (!ttsReady || engine == null) emit("ttsDone", "id" to id)
+            else {
+                engine.language = Locale.forLanguageTag(lang)
+                engine.setPitch(pitch)
+                engine.setSpeechRate(rate)
+                engine.speak(text, TextToSpeech.QUEUE_ADD, null, id)
+                Unit
+            }
+        }
+        if (tts != null && !ttsReady && ttsQueue.size < 10) ttsQueue.add(job) else job()
+    }
+
+    @JavascriptInterface
+    fun stopSpeaking() = main.post { tts?.stop() }
+
+    // ---------- device ----------
+
+    /** 0..1 dims the screen (night mode); negative restores the system brightness. */
+    @JavascriptInterface
+    fun setBrightness(level: Float) = main.post {
+        val lp = activity.window.attributes
+        lp.screenBrightness = if (level < 0) -1f else level.coerceIn(0.01f, 1f)
+        activity.window.attributes = lp
+    }
+
+    @JavascriptInterface
+    fun getLaunchOnBoot(): Boolean = prefs.getBoolean(KEY_BOOT, false)
+
+    @JavascriptInterface
+    fun setLaunchOnBoot(on: Boolean) = prefs.edit().putBoolean(KEY_BOOT, on).apply()
+
+    @JavascriptInterface
+    fun version(): String = activity.packageManager.getPackageInfo(activity.packageName, 0).versionName ?: ""
+
+    // ---------- plumbing ----------
+
+    private fun emit(kind: String, vararg pairs: Pair<String, Any>) {
+        val json = JSONObject().put("kind", kind)
+        pairs.forEach { (k, v) -> json.put(k, v) }
+        main.post { web.evaluateJavascript("window.__rockyNative && window.__rockyNative($json)", null) }
+    }
+
+    fun shutdown() {
+        recognizer?.destroy()
+        tts?.shutdown()
+    }
+
+    companion object {
+        const val PREFS = "rocky"
+        const val KEY_BOOT = "launch_on_boot"
+    }
+}
