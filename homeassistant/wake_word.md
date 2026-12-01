@@ -69,7 +69,7 @@ Test results (fresh voices it never trained on):
 
 ## 5. Train your own (optional)
 
-There is no ready-made "Hey Rocky" model, so train one with Home Assistant's free online
+To train your own version (or a different phrase), use Home Assistant's free online
 notebook:
 
 1. Open [Create your own wake word](https://www.home-assistant.io/voice_control/create_wake_word/)
