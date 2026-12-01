@@ -54,7 +54,16 @@
     <label>Weather entity
       <input id="sWeather" type="text" placeholder="weather.home" spellcheck="false">
     </label>
-    <label class="row"><input id="sTts" type="checkbox"> Translator voice (TTS after chords)</label>
+    <label class="row"><input id="sTts" type="checkbox"> Translator voice (speech after chords)</label>
+    <label>Voice
+      <select id="sVoice">
+        <option value="rocky">Rocky (HA voice + alien effects)</option>
+        <option value="deep">Rocky, deep</option>
+        <option value="squeaky">Rocky, squeaky</option>
+        <option value="clean">HA voice, no effects</option>
+        <option value="phone">Phone TTS engine</option>
+      </select>
+    </label>
     <label class="row"><input id="sRockify" type="checkbox"> Rewrite replies in Rocky-speak</label>
     <label class="row" id="wakeRow" hidden><input id="sWake" type="checkbox"> Listen for wake word (uses the phone microphone)</label>
     <label class="row" id="bootRow" hidden><input id="sBoot" type="checkbox"> Start Rocky when the phone boots</label>

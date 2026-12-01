@@ -32,24 +32,56 @@ const MOOD_WORDS = [
 export const guessMood = (text) => (MOOD_WORDS.find(([re]) => re.test(text)) || [null, "happy"])[1];
 
 // Turn ordinary assistant English into terse Rocky-speak.
+// Rocky's style: short sentences, no articles, "question" at the end of
+// questions, words doubled for emphasis, "very" after the word, calls you
+// "friend", proud engineer, cheerful.
+const SWAPS = [
+  // openers
+  [/^(sure|of course|certainly|absolutely|no problem|okay|ok|alright|all right)[,.!]?\s*/i, "Yes yes. "],
+  [/^(hi|hello|hey)( there)?[,.!]?\s*/i, "Hello, friend! "],
+  [/^(i'm sorry|i am sorry|sorry|unfortunately|apologies)[,.]?\s*/i, "Sad. "],
+  [/^(great|excellent|awesome|perfect)[,.!]?\s*/i, "Good good! "],
+  // contractions -> plain words
+  [/\bI've\b/g, "I have"], [/\bI'm\b/g, "I am"], [/\bI'll\b/g, "I will"], [/\bI'd\b/g, "I would"],
+  [/\byou're\b/gi, "you are"], [/\byou've\b/gi, "you have"], [/\byou'll\b/gi, "you will"],
+  [/\bwe're\b/gi, "we are"], [/\bthey're\b/gi, "they are"], [/\bthat's\b/gi, "that is"],
+  [/\bthere's\b/gi, "there is"], [/\bwhat's\b/gi, "what is"], [/\blet's\b/gi, "we"],
+  [/\b(it's|it is)\b/gi, "is"],
+  [/\b(isn't)\b/gi, "is not"], [/\baren't\b/gi, "are not"], [/\bwasn't\b/gi, "was not"],
+  [/\bwon't\b/gi, "will not"], [/\bcan't\b/gi, "cannot"], [/\bcouldn't\b/gi, "cannot"],
+  [/\b(don't|doesn't|didn't)\b/gi, "not"], [/\bshouldn't\b/gi, "should not"],
+  // vocabulary
+  [/\b(really|so) (great|excellent|wonderful|awesome|fantastic|good)\b/gi, "very very good"],
+  [/\breally\b/gi, "very"], [/\bextremely\b/gi, "very very"],
+  [/\b(great|excellent|wonderful|awesome|fantastic)\b(?=[.,!?]|$)/gi, "good good"],
+  [/\b(great|excellent|wonderful|awesome|fantastic)\b/gi, "very good"],
+  [/\b(terrible|awful|horrible)\b/gi, "bad bad"],
+  [/\bI (do )?not know\b/gi, "I not know"],
+  [/\bunderstand\b/gi, "understand"],
+  [/\b(please|just|actually|basically|currently|simply)\s+/gi, ""],
+  [/\b(the|a|an)\s+/gi, ""],
+  // "very happy" -> "happy, very"
+  // only at the end of a phrase, so it still reads naturally
+  [/\bvery very\s+(\w+)(?=[.,!?]|$)/gi, "$1, very very"],
+  [/\bvery\s+(\w+)(?=[.,!?]|$)/gi, "$1, very"],
+];
+
 export function rockify(text) {
-  if (!text) return pick(LINES.noUnderstand);
-  let s = text
-    .replace(/\b(the|a|an)\s+/gi, "")
-    .replace(/\bI've\b/g, "I have")
-    .replace(/\bI'm\b/g, "I am")
-    .replace(/\b(it's|it is)\b/gi, "is")
-    .replace(/\b(you're)\b/gi, "you are")
-    .replace(/\bdon't\b/gi, "not")
-    .replace(/\bcan't\b/gi, "cannot")
-    .replace(/\bvery\s+(\w+)/gi, "$1, very")
-    .replace(/\bplease\b/gi, "")
-    .replace(/\s{2,}/g, " ")
-    .trim();
+  if (!text || !text.trim()) return pick(LINES.noUnderstand);
+  // strip markdown/emoji an LLM might add
+  let s = text.replace(/[*_`#>]+/g, "").replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/gu, "");
+  for (const [re, to] of SWAPS) s = s.replace(re, to);
+  s = s.replace(/\s+([,.!?])/g, "$1").replace(/\s{2,}/g, " ").trim();
   // questions end with the spoken word "question"
-  s = s.replace(/\?(\s|$)/g, ", question?$1");
-  s = s.charAt(0).toUpperCase() + s.slice(1);
-  if (/^(turned|set|done|ok|okay)/i.test(text) && Math.random() < 0.6) s += " " + pick(["Good good.", "Easy.", "Science!"]);
+  s = s.replace(/(\s*)([^.!?]+)\?/g, (m, lead, q) => (/question$/i.test(q.trim()) ? m : lead + q.trim() + ", question?"));
+  // capitalise each sentence
+  s = s.replace(/(^|[.!?]\s+)([a-z])/g, (m, a, b) => a + b.toUpperCase());
+  // proud engineer flourish on successful actions
+  if (/\b(turned|set|done|started|stopped|opened|closed|locked|unlocked|activated)\b/i.test(text) && Math.random() < 0.5) {
+    s += " " + pick(["Good good.", "Easy.", "Science!", "I am good engineer.", "Done, friend."]);
+  } else if (s.length < 60 && !/\?$/.test(s) && Math.random() < 0.25) {
+    s = s.replace(/[.!]?$/, ", friend.");
+  }
   return s;
 }
 

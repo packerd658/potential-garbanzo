@@ -19,6 +19,8 @@ import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.webkit.WebViewAssetLoader
+import java.net.HttpURLConnection
+import java.net.URL
 
 class MainActivity : Activity() {
 
@@ -60,8 +62,11 @@ class MainActivity : Activity() {
         }
         web.webChromeClient = WebChromeClient()
         web.webViewClient = object : WebViewClient() {
-            override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? =
-                assets.shouldInterceptRequest(request.url)
+            override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
+                val u = request.url
+                if (u.host == HOST && u.encodedPath?.startsWith("/ha/") == true) return proxyHa(u)
+                return assets.shouldInterceptRequest(u)
+            }
 
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
                 if (request.url.host == HOST) return false
@@ -76,6 +81,28 @@ class MainActivity : Activity() {
 
         if (savedInstanceState != null) web.restoreState(savedInstanceState)
         else web.loadUrl("http://$HOST/assets/rocky/index.html")
+    }
+
+    /**
+     * GET http://appassets…/ha/<path> is fetched from Home Assistant natively and
+     * returned same-origin, so the page can read HA audio (TTS) without CORS.
+     */
+    private fun proxyHa(u: android.net.Uri): WebResourceResponse? {
+        val base = haBase ?: return null
+        val target = base.trimEnd('/') + u.encodedPath!!.removePrefix("/ha") + (u.encodedQuery?.let { "?$it" } ?: "")
+        if (!target.startsWith(base.trimEnd('/') + "/api/")) return null // only HA API paths
+        return try {
+            val c = URL(target).openConnection() as HttpURLConnection
+            c.connectTimeout = 10000
+            c.readTimeout = 30000
+            val code = c.responseCode
+            val stream = if (code < 400) c.inputStream else c.errorStream
+            val mime = c.contentType?.substringBefore(';')?.trim() ?: "application/octet-stream"
+            WebResourceResponse(mime, null, code, c.responseMessage ?: "OK",
+                mapOf("Access-Control-Allow-Origin" to "*"), stream)
+        } catch (e: Exception) {
+            WebResourceResponse("text/plain", "utf-8", 502, "Bad Gateway", emptyMap(), "proxy error".byteInputStream())
+        }
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
@@ -141,6 +168,7 @@ class MainActivity : Activity() {
 
     companion object {
         const val HOST = "appassets.androidplatform.net"
+        @Volatile var haBase: String? = null
         private const val REQ_MIC = 42
     }
 }

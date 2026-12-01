@@ -54,14 +54,15 @@ export class Voice {
   }
 
   async _say(text, mood) {
-    await this.chords(text, mood);
+    // a short chord phrase first (his real voice), then the translation
+    await this.chords(text, mood, this.s.translatorVoice ? 6 : Infinity);
     if (this.s.translatorVoice) await (this.ttsOverride ? this.ttsOverride(text) : this.tts(text));
   }
 
-  async chords(text, mood) {
+  async chords(text, mood, maxWords = Infinity) {
     if (!this.ctx) return;
     const shape = MOOD_SHAPE[mood] || MOOD_SHAPE.idle;
-    const words = text.replace(/[^\w'?!. ]/g, " ").split(/\s+/).filter(Boolean);
+    const words = text.replace(/[^\w'?!. ]/g, " ").split(/\s+/).filter(Boolean).slice(0, maxWords);
     const isQuestion = /\?\s*$/.test(text) || /question\??$/i.test(text.trim());
     this.master.gain.value = this.s.chordVolume;
 

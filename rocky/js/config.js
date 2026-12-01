@@ -31,7 +31,12 @@ export default {
   // Rewrite plain HA replies into Rocky-speak (turn off if your agent already talks like Rocky).
   rockifyReplies: true,
 
-  translatorVoice: true, // speak the "translation" with Android TTS after the chords
+  translatorVoice: true, // speak the "translation" after the chords
+  // Voice for the translation:
+  //   rocky | deep | squeaky | clean  -> Home Assistant TTS played through Rocky's voice effects
+  //   phone                           -> the phone's own TTS engine, no effects
+  voice: "rocky",
+  ttsEngine: "", // HA TTS entity, e.g. "tts.piper"; blank = auto-detect
   chordVolume: 0.5,
   ttsPitch: 0.7,
   ttsRate: 1.05,

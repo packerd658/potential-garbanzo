@@ -73,6 +73,37 @@ supports them. If an announce fails, Rocky falls back to the phone's TTS. Withou
 the phone may not have a TTS engine; install *RHVoice* from F-Droid or untick *Translator
 voice*.
 
+## Rocky's voice and personality
+
+**Voice.** Rocky "speaks" a short phrase of musical chords (his own language), then the
+translation. The translation comes from Home Assistant's text-to-speech (Wyoming Android TTS,
+Piper…, auto-detected) and plays through his voice effects:
+- a lower pitch
+- an alien ring-modulator buzz
+- a doubled chorus
+- a soft chord pad underneath that swells with his words
+
+His mouth (or shell vent) moves with the real loudness of the audio. Pick a style under
+Settings → *Voice*: **Rocky**, **Rocky deep**, **Rocky squeaky**, **HA voice without effects**,
+or the **phone's TTS engine**. If HA's TTS can't be reached, he falls back to the phone.
+
+**Personality.** With *Rewrite replies in Rocky-speak* on, every Home Assistant answer
+(voice commands, wake word, `rocky_say`) is rewritten in his style:
+- short sentences with no articles
+- questions end in "…, question?"
+- emphasis by repeating words ("good good", "very very good")
+- "very" moved to the end ("nice, very")
+- "Sad." instead of "Sorry", "Yes yes." instead of "Sure"
+- proud engineer remarks after actions
+- calls you "friend"
+
+Example: *"Sure, I have turned on the kitchen light."* becomes *"Yes yes. I have turned on kitchen
+light. I am good engineer."*
+
+For real conversation (jokes, opinions, follow-up questions), use an LLM conversation agent
+with [`homeassistant/rocky_prompt.md`](homeassistant/rocky_prompt.md) and untick the
+rewrite option.
+
 ## Android app
 
 `android/` is a small Kotlin app that bundles the web app and adds native features:

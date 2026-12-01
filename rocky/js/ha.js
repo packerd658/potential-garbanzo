@@ -121,6 +121,14 @@ export class HomeAssistant {
     this.ws.send(buf);
   }
 
+  // Ask HA's text-to-speech for an audio URL (works over the WebSocket, so no CORS issues).
+  async ttsUrl(engine, message, language) {
+    let id = `media-source://tts/${engine}?message=${encodeURIComponent(message)}`;
+    if (language) id += `&language=${encodeURIComponent(language)}`;
+    const res = await this.send({ type: "media_source/resolve_media", media_content_id: id });
+    return res.url;
+  }
+
   url(path) { return /^https?:/.test(path) ? path : this.baseUrl + path; }
 
   callService(domain, service, service_data = {}) {

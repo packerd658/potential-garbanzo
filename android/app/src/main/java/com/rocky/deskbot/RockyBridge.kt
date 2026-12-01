@@ -223,6 +223,10 @@ class RockyBridge(private val activity: MainActivity, private val web: WebView) 
         activity.window.attributes = lp
     }
 
+    /** HA base URL for the /ha/ audio proxy in MainActivity. */
+    @JavascriptInterface
+    fun setHaBase(url: String) { MainActivity.haBase = url.takeIf { it.startsWith("http") } }
+
     @JavascriptInterface
     fun getLaunchOnBoot(): Boolean = prefs.getBoolean(KEY_BOOT, false)
 

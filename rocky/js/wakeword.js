@@ -85,7 +85,8 @@ export class WakeWord {
     let reply = { text: "", audioUrl: null, error: null };
     const payload = {
       start_stage: startStage,
-      end_stage: "tts",
+      // when Rocky rewrites replies in his own words he synthesises them himself
+      end_stage: this.s.rockifyReplies ? "intent" : "tts",
       input: { sample_rate: 16000, ...(startStage === "wake_word" ? { timeout: 3600, noise_suppression_level: 2 } : {}) },
       ...(this.s.wakePipeline ? { pipeline: this.s.wakePipeline } : {}),
       ...(this.conversationId ? { conversation_id: this.conversationId } : {}),

@@ -6,6 +6,7 @@ import { Face } from "./face.js";
 import { LINES, pick, rockify, guessMood, Reactions } from "./brain.js";
 import { native, onNative } from "./native.js";
 import { WakeWord } from "./wakeword.js";
+import { playRockyVoice } from "./rockyvoice.js";
 
 // ---------- settings ----------
 const STORE = "rocky.settings";
@@ -60,6 +61,45 @@ function say(text, mood = "happy", opts = {}) {
   return sayQueue;
 }
 
+// ---------- Rocky's voice (HA TTS + effects) ----------
+let ttsEngine = null;
+let lastMouth = 0;
+const mouth = (lvl) => {
+  const now = Date.now();
+  if (lvl > 0.22 && now - lastMouth > 140) { lastMouth = now; body.note(55 + lvl * 20, 0.1); }
+};
+// URL the page can fetch: in the Android app HA is proxied through /ha/ (no CORS)
+function fetchable(pathOrUrl) {
+  let path = pathOrUrl;
+  if (/^https?:/.test(path) && ha.baseUrl && path.startsWith(ha.baseUrl)) path = path.slice(ha.baseUrl.length);
+  if (/^https?:/.test(path)) return path;
+  return native ? "/ha" + path : ha.url(path);
+}
+async function findTtsEngine() {
+  ttsEngine = S.ttsEngine || null;
+  if (ttsEngine) return;
+  try {
+    const ids = (await ha.getStates()).map((s) => s.entity_id).filter((id) => id.startsWith("tts."));
+    ttsEngine = ids.find((id) => /piper|wyoming|android/i.test(id)) || ids[0] || null;
+  } catch {}
+}
+async function rockyVoice(text) {
+  if (!ttsEngine || !ha.connected) return voice.tts(text);
+  try {
+    voice.unlock();
+    const url = await ha.ttsUrl(ttsEngine, text, S.language);
+    await playRockyVoice(voice.ctx, fetchable(url), { preset: S.voice, volume: 1, onLevel: mouth });
+  } catch (e) {
+    console.warn("Rocky voice failed, using phone TTS", e);
+    await voice.tts(text);
+  }
+}
+async function playReplyAudio(url) {
+  if (S.voice === "phone" || !voice.ctx) return playAudio(ha.url(url));
+  try { await playRockyVoice(voice.ctx, fetchable(url), { preset: S.voice, onLevel: mouth }); }
+  catch { await playAudio(ha.url(url)); }
+}
+
 // play a reply recorded by HA's text-to-speech, moving the mouth meanwhile
 function playAudio(url) {
   return new Promise((resolve) => {
@@ -85,8 +125,8 @@ async function sayNow(text, mood, opts = {}) {
     if (i >= text.length) clearInterval(type);
   }, 28);
   if (opts.audioUrl) {
-    await voice.chords(text, mood);
-    await playAudio(opts.audioUrl);
+    await voice.chords(text, mood, 6);
+    await playReplyAudio(opts.audioUrl);
   } else {
     await voice.say(text, mood);
   }
@@ -291,7 +331,11 @@ async function announce(text) {
     catch { await voice.tts(text); }
   }
 }
-voice.ttsOverride = (text) => (satellite && S.speakViaSatellite && ha.connected ? announce(text) : voice.tts(text));
+voice.ttsOverride = (text) => {
+  if (satellite && S.speakViaSatellite && ha.connected) return announce(text);
+  if (S.voice !== "phone") return rockyVoice(text);
+  return voice.tts(text);
+};
 
 function onSatelliteState(st) {
   clearInterval(satTalk);
@@ -322,7 +366,7 @@ const ears = native && native.startMic && S.wakeWord && !demo ? new WakeWord(ha,
   },
   onReply({ text, audioUrl, error }) {
     const mood = error ? "sad" : guessMood(text || "");
-    if (audioUrl) say(text || "…", mood, { audioUrl });
+    if (audioUrl && !S.rockifyReplies) say(text || "…", mood, { audioUrl });
     else say(S.rockifyReplies ? rockify(text) : text || pick(LINES.noUnderstand), mood);
     if (!error && /excited|amaz|great|awesome/i.test(text)) body.wave(2);
   },
@@ -344,7 +388,8 @@ onNative("mic", (ev) => {
 
 ha.on("status", (s) => {
   setStatus(s);
-  if (s === "connected") findSatellite();
+  if (s === "connected") { findSatellite(); findTtsEngine(); }
+  if (s === "connected" && native?.setHaBase) native.setHaBase(ha.baseUrl);
   if (ears) {
     if (s === "connected") { ears._finishRun(); ears.running ? ears._next() : ears.start(); }
     else ears._finishRun();
@@ -423,6 +468,7 @@ function openSettings() {
   $("sRockify").checked = !!S.rockifyReplies;
   $("sVol").value = S.chordVolume;
   $("sStyle").value = S.style === "rocky" ? "rocky" : "eyes";
+  $("sVoice").value = S.voice || "rocky";
   panel.showModal();
 }
 $("gear").addEventListener("click", (e) => { e.stopPropagation(); openSettings(); });
@@ -438,6 +484,7 @@ $("sSave").addEventListener("click", () => {
     rockifyReplies: $("sRockify").checked,
     chordVolume: parseFloat($("sVol").value),
     style: $("sStyle").value,
+    voice: $("sVoice").value,
     wakeWord: $("sWake").checked,
   });
   save(local);
