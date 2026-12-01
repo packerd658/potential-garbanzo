@@ -2,6 +2,7 @@ import defaults from "./config.js";
 import { HomeAssistant } from "./ha.js";
 import { Voice } from "./voice.js";
 import { Body } from "./body.js";
+import { Face } from "./face.js";
 import { LINES, pick, rockify, guessMood, Reactions } from "./brain.js";
 import { native, onNative } from "./native.js";
 
@@ -13,7 +14,8 @@ const local = load();
 const S = { ...defaults, ...local };
 
 const $ = (id) => document.getElementById(id);
-const body = new Body($("stage"));
+document.documentElement.dataset.style = S.style === "rocky" ? "rocky" : "eyes";
+const body = S.style === "rocky" ? new Body($("stage")) : new Face($("stage"));
 if (native) {
   // dim the real screen while he sleeps
   const setMoodRaw = body.setMood.bind(body);
@@ -110,6 +112,7 @@ let pressTimer, pressed = false, longPressed = false, lastTap = 0, pokeCount = 0
 stage.addEventListener("pointerdown", (e) => {
   e.preventDefault();
   wake();
+  if (body.lookAt) body.lookAt((e.clientX / innerWidth) * 2 - 1, (e.clientY / innerHeight) * 2 - 1);
   pressed = true; longPressed = false;
   pressTimer = setTimeout(() => { longPressed = true; listen(); }, 550);
 });
@@ -294,6 +297,7 @@ function openSettings() {
   $("sTts").checked = !!S.translatorVoice;
   $("sRockify").checked = !!S.rockifyReplies;
   $("sVol").value = S.chordVolume;
+  $("sStyle").value = S.style === "rocky" ? "rocky" : "eyes";
   panel.showModal();
 }
 $("gear").addEventListener("click", (e) => { e.stopPropagation(); openSettings(); });
@@ -306,6 +310,7 @@ $("sSave").addEventListener("click", () => {
     translatorVoice: $("sTts").checked,
     rockifyReplies: $("sRockify").checked,
     chordVolume: parseFloat($("sVol").value),
+    style: $("sStyle").value,
   });
   save(local);
   if (native) native.setLaunchOnBoot($("sBoot").checked);

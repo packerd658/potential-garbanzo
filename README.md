@@ -5,9 +5,14 @@ home-assistant  android  tailscale  kotlin  webview  smart-home  home-automation
 
 # Rocky desk bot
 
-An animated desk companion for an old phone (built for a **Galaxy S8+** on a stand), inspired by
-Rocky from *Project Hail Mary*. He's a rocky carapace on five jointed legs with no eyes. He shows
-mood through posture and the glow of the voice vent on his shell. He "talks" in musical chords,
+An animated desk companion for an old phone (built for a **Galaxy S8+** on a stand), with Rocky's
+personality from *Project Hail Mary*. There are two looks, which you switch in Settings → *Look*:
+
+- **Eyes & mouth** (default): a black screen with two big glowing eyes and a mouth. He blinks,
+  glances around, looks toward where you touch, and his mouth moves when he talks. Each mood
+  changes the eyelids and the eye colour.
+- **Rocky**: a 3D five-sided rock shell on five jointed legs with three-fingered hands. He has no
+  eyes, so he shows mood through posture and the glow of the voice vent on his shell. He "talks" in musical chords,
 with a translator subtitle and optional TTS voice, and he's wired into Home Assistant.
 
 | Gesture | What happens |

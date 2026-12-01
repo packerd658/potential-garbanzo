@@ -2,6 +2,7 @@
 // (stored in this device's localStorage) overrides these values.
 export default {
   name: "Rocky",
+  style: "eyes", // "eyes" = big screen eyes + mouth, "rocky" = five-legged rock body
 
   // Home Assistant base URL. Leave blank when this page is served by HA
   // itself (http://<ha>:8123/local/rocky/index.html) — same origin is used.
