@@ -1,0 +1,293 @@
+import defaults from "./config.js";
+import { HomeAssistant } from "./ha.js";
+import { Voice } from "./voice.js";
+import { Body } from "./body.js";
+import { LINES, pick, rockify, guessMood, Reactions } from "./brain.js";
+
+// ---------- settings ----------
+const STORE = "rocky.settings";
+const load = () => { try { return JSON.parse(localStorage.getItem(STORE)) || {}; } catch { return {}; } };
+const save = (o) => { try { localStorage.setItem(STORE, JSON.stringify(o)); } catch {} };
+const local = load();
+const S = { ...defaults, ...local };
+
+const $ = (id) => document.getElementById(id);
+const body = new Body($("stage"));
+const voice = new Voice(S);
+voice.onNote = (m, d) => body.note(m, d);
+const ha = new HomeAssistant();
+const reactions = new Reactions(S.reactions || []);
+const params = new URLSearchParams(location.search);
+const demo = params.has("demo") || !S.token;
+
+let awake = false;
+let lastActivity = Date.now();
+let moodTimer;
+let conversationId;
+
+// ---------- speech + mood ----------
+function setMood(m, holdSec = 0) {
+  clearTimeout(moodTimer);
+  body.setMood(m);
+  const script = S.moodScripts?.[m];
+  if (script && ha.connected) ha.callService("script", "turn_on", { entity_id: script }).catch(() => {});
+  if (holdSec) moodTimer = setTimeout(() => body.setMood(isNight() ? "sleepy" : "idle"), holdSec * 1000);
+}
+
+const subtitle = $("subtitle");
+let subTimer;
+let sayQueue = Promise.resolve();
+function say(text, mood = "happy") {
+  lastActivity = Date.now();
+  sayQueue = sayQueue.then(() => sayNow(text, mood)).catch(() => {});
+  return sayQueue;
+}
+async function sayNow(text, mood) {
+  setMood(mood);
+  subtitle.textContent = "";
+  subtitle.classList.add("show");
+  clearTimeout(subTimer);
+  // typewriter in step with the chords
+  let i = 0;
+  const type = setInterval(() => {
+    subtitle.textContent = text.slice(0, ++i);
+    if (i >= text.length) clearInterval(type);
+  }, 28);
+  await voice.say(text, mood);
+  clearInterval(type);
+  subtitle.textContent = text;
+  subTimer = setTimeout(() => subtitle.classList.remove("show"), 5000);
+  setMood(mood, mood === "alarm" ? 20 : 4);
+}
+
+// ---------- time of day ----------
+function isNight() {
+  const h = new Date().getHours();
+  const { start, end } = S.sleep || {};
+  if (start == null) return false;
+  return start > end ? h >= start || h < end : h >= start && h < end;
+}
+
+function tickClock() {
+  const d = new Date();
+  $("clock").textContent = d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+}
+setInterval(tickClock, 10000);
+tickClock();
+
+let wasNight = isNight();
+setInterval(() => {
+  const n = isNight();
+  if (n && !wasNight) say(pick(LINES.night), "sleepy");
+  if (!n && wasNight) say(pick(LINES.wake), "happy");
+  wasNight = n;
+  if (body.mood === "idle" && n) body.setMood("sleepy");
+
+  // idle behaviour every so often
+  const quiet = (Date.now() - lastActivity) / 1000;
+  if (!n && awake && quiet > 90 && Math.random() < 0.25) {
+    lastActivity = Date.now();
+    if (S.idleChatter && Math.random() < 0.5) say(pick(LINES.idle), pick(["idle", "curious", "happy"]));
+    else { body.wave(2); voice.chirp("curious"); }
+  }
+}, 15000);
+
+// ---------- touch ----------
+const stage = $("stage");
+let pressTimer, pressed = false, longPressed = false, lastTap = 0, pokeCount = 0;
+
+stage.addEventListener("pointerdown", (e) => {
+  e.preventDefault();
+  wake();
+  pressed = true; longPressed = false;
+  pressTimer = setTimeout(() => { longPressed = true; listen(); }, 550);
+});
+const release = () => {
+  if (!pressed) return;
+  pressed = false;
+  clearTimeout(pressTimer);
+  if (longPressed) return; // recognition ends on its own
+  const now = Date.now();
+  if (now - lastTap < 350) { lastTap = 0; report(); return; }
+  lastTap = now;
+  setTimeout(() => { if (lastTap === now) poke(); }, 360);
+};
+stage.addEventListener("pointerup", release);
+stage.addEventListener("pointerleave", release);
+stage.addEventListener("contextmenu", (e) => e.preventDefault());
+
+function poke() {
+  body.poke();
+  voice.chirp("poke");
+  pokeCount++;
+  setTimeout(() => pokeCount--, 8000);
+  if (ha.connected) ha.fireEvent("rocky_poked", { count: pokeCount }).catch(() => {});
+  if (pokeCount >= 5) say(pick(LINES.pokeMany), "excited");
+  else if (Math.random() < 0.45) say(pick(LINES.poke), "happy");
+  else { setMood("happy", 2); body.wave(1.5); }
+}
+
+// double tap: time + weather
+async function report() {
+  const time = new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+  let text = `Time is ${time}.`;
+  if (ha.connected && S.weatherEntity) {
+    try {
+      const states = await ha.getStates();
+      const w = states.find((s) => s.entity_id === S.weatherEntity);
+      if (w) {
+        const temp = w.attributes.temperature, unit = w.attributes.temperature_unit || "";
+        text += ` Outside is ${w.state.replace(/-/g, " ")}, ${temp} ${unit.replace("°", "degrees ")}.`;
+        if (w.state.includes("rain")) text += " Take umbrella, question?";
+      }
+    } catch {}
+  }
+  say(text, "curious");
+}
+
+// ---------- listening (hold to talk) ----------
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+function listen() {
+  if (!SR || !window.isSecureContext) { say(pick(LINES.listenFail), "sad"); return; }
+  const rec = new SR();
+  rec.lang = S.language || "en";
+  rec.interimResults = true;
+  rec.maxAlternatives = 1;
+  voice.chirp("listen");
+  setMood("listening");
+  $("heard").classList.add("show");
+  $("heard").textContent = "…";
+  let finalText = "";
+  rec.onresult = (e) => {
+    const r = e.results[e.results.length - 1];
+    $("heard").textContent = r[0].transcript;
+    if (r.isFinal) finalText = r[0].transcript;
+  };
+  rec.onerror = () => {};
+  rec.onend = () => {
+    setTimeout(() => $("heard").classList.remove("show"), 1500);
+    if (!finalText) { setMood("idle"); return; }
+    handleUtterance(finalText);
+  };
+  try { rec.start(); } catch { setMood("idle"); }
+}
+
+async function handleUtterance(text) {
+  setMood("curious");
+  if (!ha.connected) { say("House brain not connected. I cannot do that.", "sad"); return; }
+  try {
+    const res = await ha.converse(text, { language: S.language, agent_id: S.conversationAgent || undefined, conversation_id: conversationId });
+    conversationId = res.conversation_id;
+    const reply = S.rockifyReplies ? rockify(res.speech) : res.speech || pick(LINES.noUnderstand);
+    say(reply, res.type === "error" ? "sad" : guessMood(reply));
+    if (/excited|amaz|great|awesome/i.test(reply)) body.wave(2);
+  } catch (e) {
+    say("House brain not answer. Problem, question?", "sad");
+  }
+}
+
+// ---------- Home Assistant ----------
+function setStatus(s) {
+  $("status").dataset.state = s;
+  $("status").title = s;
+}
+
+ha.on("status", (s) => {
+  setStatus(s);
+  if (s === "connected") { if (awake) say(pick(LINES.connected), "happy"); }
+  else if (s === "disconnected") say(pick(LINES.disconnected), "sad");
+  else if (s === "auth_invalid") { say("House brain say my token is bad. Check settings.", "sad"); }
+});
+
+// Automations can make Rocky talk:
+//   event: rocky_say   data: { message: "...", mood: "happy", wave: true, raw: false }
+ha.subscribe("rocky_say", (ev) => {
+  const d = ev.data || {};
+  if (!d.message) return;
+  wakeQuietly();
+  const text = d.raw || !S.rockifyReplies ? d.message : rockify(d.message);
+  say(text, d.mood || guessMood(text));
+  if (d.wave) body.wave(3);
+});
+//   event: rocky_mood  data: { mood: "excited", seconds: 10 }
+ha.subscribe("rocky_mood", (ev) => setMood(ev.data?.mood || "idle", ev.data?.seconds || 6));
+
+ha.subscribe("state_changed", (ev) => {
+  const r = reactions.match(ev);
+  if (!r) return;
+  if (isNight() && r.mood !== "alarm") return; // only alarms wake him at night
+  wakeQuietly();
+  say(r.text, r.mood);
+  if (r.mood === "excited") body.wave(3);
+});
+
+if (!demo) ha.connect(S.haUrl, S.token);
+else setStatus("demo");
+
+// ---------- wake / overlay ----------
+function wakeQuietly() { awake = true; $("tapToWake").classList.add("hidden"); }
+function wake() {
+  voice.unlock();
+  requestWakeLock();
+  if (awake) return;
+  wakeQuietly();
+  voice.chirp("wake");
+  setTimeout(() => {
+    if (demo) say("Hello! I am " + S.name + ". No house brain yet. Open settings, top corner.", "excited");
+    else say(ha.connected ? pick(LINES.wake) : "Hello! Looking for house brain…", "happy");
+  }, 450);
+  body.wave(2.5);
+}
+$("tapToWake").addEventListener("pointerdown", (e) => { e.stopPropagation(); wake(); });
+body.setMood(isNight() ? "sleepy" : "idle");
+
+let wakeLock;
+async function requestWakeLock() {
+  try { if ("wakeLock" in navigator && !wakeLock) wakeLock = await navigator.wakeLock.request("screen"); wakeLock?.addEventListener("release", () => (wakeLock = null)); } catch {}
+}
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && awake) requestWakeLock(); });
+
+// ---------- settings panel ----------
+const panel = $("settings");
+function openSettings() {
+  $("sUrl").value = local.haUrl ?? S.haUrl ?? "";
+  $("sUrl").placeholder = location.protocol.startsWith("http") ? location.origin : "http://homeassistant.local:8123";
+  $("sToken").value = local.token || "";
+  $("sAgent").value = S.conversationAgent || "";
+  $("sWeather").value = S.weatherEntity || "";
+  $("sTts").checked = !!S.translatorVoice;
+  $("sRockify").checked = !!S.rockifyReplies;
+  $("sVol").value = S.chordVolume;
+  panel.showModal();
+}
+$("gear").addEventListener("click", (e) => { e.stopPropagation(); openSettings(); });
+$("sSave").addEventListener("click", () => {
+  Object.assign(local, {
+    haUrl: $("sUrl").value.trim(),
+    token: $("sToken").value.trim(),
+    conversationAgent: $("sAgent").value.trim(),
+    weatherEntity: $("sWeather").value.trim(),
+    translatorVoice: $("sTts").checked,
+    rockifyReplies: $("sRockify").checked,
+    chordVolume: parseFloat($("sVol").value),
+  });
+  save(local);
+  location.reload();
+});
+$("sTest").addEventListener("click", () => { voice.unlock(); voice.say("Test test. I am " + S.name + ". Sound good, question?", "happy"); });
+$("sClose").addEventListener("click", () => panel.close());
+
+// ---------- demo mode: fake house events ----------
+if (demo) {
+  const fake = [
+    ["Kitchen door open. Who is there, question?", "curious"],
+    ["Friend home! Good good good!", "excited"],
+    ["Washing machine finish. Clothes clean, yes.", "happy"],
+    ["Living room light off. Dark. I do not mind, I have no eyes.", "idle"],
+  ];
+  let k = 0;
+  setInterval(() => { if (awake && !panel.open) { const [t, m] = fake[k++ % fake.length]; say(t, m); if (m === "excited") body.wave(3); } }, 25000);
+}
+
+// keep a fullscreen PWA feel when launched from home screen
+document.addEventListener("dblclick", (e) => e.preventDefault());

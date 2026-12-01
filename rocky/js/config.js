@@ -1,0 +1,48 @@
+// Default configuration. Anything set in the on-screen Settings panel
+// (stored in this device's localStorage) overrides these values.
+export default {
+  name: "Rocky",
+
+  // Home Assistant base URL. Leave blank when this page is served by HA
+  // itself (http://<ha>:8123/local/rocky/index.html) — same origin is used.
+  haUrl: "",
+  language: "en",
+
+  // Assist conversation agent used when you hold-to-talk.
+  // Blank = HA default agent. Use e.g. "conversation.claude" if you set up
+  // an LLM agent with the Rocky prompt from homeassistant/rocky_prompt.md.
+  conversationAgent: "",
+  // Rewrite plain HA replies into Rocky-speak (turn off if your agent already talks like Rocky).
+  rockifyReplies: true,
+
+  translatorVoice: true, // speak the "translation" with Android TTS after the chords
+  chordVolume: 0.5,
+  ttsPitch: 0.7,
+  ttsRate: 1.05,
+
+  // Quiet hours: Rocky sleeps (dim, no idle chatter). 24h clock.
+  sleep: { start: 23, end: 7 },
+  idleChatter: true,
+
+  weatherEntity: "weather.home", // used for the double-tap report
+
+  // Optional HA scripts run when a mood starts (e.g. the ESPHome wiggle base).
+  moodScripts: {
+    // excited: "script.rocky_base_wiggle",
+  },
+
+  // Reactions to Home Assistant state changes.
+  //   entity: exact id or glob ("person.*", "binary_sensor.*_door")
+  //   to / from: optional state match
+  //   say: list of lines; {name} = friendly name, {state} = new state
+  //   mood: idle | happy | excited | curious | sad | alarm | sleepy
+  //   cooldown: seconds before this rule may fire again for the same entity
+  reactions: [
+    { entity: "person.*", to: "home", say: ["{name} home! Good good good!", "{name} back! I am happy, very."], mood: "excited", cooldown: 300 },
+    { entity: "person.*", from: "home", say: ["{name} leave. Come back soon, question?"], mood: "sad", cooldown: 300 },
+    { entity: "binary_sensor.*door*", to: "on", say: ["Door open. Who is there, question?"], mood: "curious", cooldown: 60 },
+    { entity: "binary_sensor.*smoke*", to: "on", say: ["Smoke! Danger! Go go go!"], mood: "alarm", cooldown: 30 },
+    { entity: "binary_sensor.*leak*", to: "on", say: ["Water where water not belong! Bad!"], mood: "alarm", cooldown: 60 },
+    { entity: "sensor.*washer*", to: "idle", say: ["Washing machine finish. Clothes clean, yes."], mood: "happy", cooldown: 600 },
+  ],
+};

@@ -1,2 +1,109 @@
 Android app for Home Assistant that connects locally, over Tailscale, or remotely — and switches automatically when your network changes. Android 7.0 through Android 17.
 home-assistant  android  tailscale  kotlin  webview  smart-home  home-automation  android-app
+
+---
+
+# Rocky desk bot
+
+An animated desk companion for an old phone (built for a **Galaxy S8+** on a stand), inspired by
+Rocky from *Project Hail Mary*. He's a rocky carapace on five jointed legs with no eyes. He shows
+mood through posture and the glow of the voice vent on his shell. He "talks" in musical chords,
+with a translator subtitle and optional TTS voice, and he's wired into Home Assistant.
+
+| Gesture | What happens |
+|---|---|
+| Tap | Poke him (chirp, wiggle, sometimes a comment). Fires `rocky_poked` in HA |
+| Double-tap | Time + weather report |
+| Hold | Talk to him. Speech goes to HA Assist, the reply comes back in Rocky-speak |
+| ⚙ (top right) | Settings |
+
+He reacts to HA by himself (people arriving or leaving, doors, smoke, leaks, laundry), sleeps
+during quiet hours, fidgets and mutters when idle, and any automation can make him speak.
+
+```
+rocky/                      the web app (copy this to Home Assistant)
+  index.html, style.css
+  js/config.js              ← your reactions, quiet hours, weather entity, etc.
+  js/app.js  body.js  voice.js  brain.js  ha.js
+homeassistant/
+  rocky_automations.yaml    example automations (morning brief, laundry, 3-poke lamp…)
+  rocky_prompt.md           personality prompt for an LLM Assist agent
+esphome/rocky-base.yaml     optional servo turntable so he can physically wiggle
+```
+
+## 1. Put it on Home Assistant
+
+1. Copy the `rocky/` folder to `/config/www/rocky/` on your HA box (File editor, Samba or
+   Studio Code Server add-on). Create `www` if it doesn't exist, then **restart HA once**
+   so `/local` starts serving it.
+2. In HA go to your **Profile → Security → Long-lived access tokens → Create token**.
+   Use an **admin** user, because firing and listening to the custom `rocky_*` events needs admin.
+3. Open `http://<your-ha>:8123/local/rocky/index.html` on the phone, tap ⚙, paste the token
+   and leave the URL blank. Save. The dot next to the clock turns green when he's connected.
+
+No token yet? He runs in **demo mode** with fake house events, so you can try him first.
+You can also force demo mode with `?demo=1`.
+
+## 2. Set up the Galaxy S8+
+
+The S8+ tops out at Android 9, so Chrome and WebView stopped updating on it. The app sticks to
+features those versions support.
+
+**Option A: Fully Kiosk Browser (best for always-on).** Set the start URL to the page above,
+then turn on *Keep screen on*, *Start on boot*, *Autoplay audio* and landscape lock. Voice
+input does **not** work in Fully, because its WebView has no speech recognition. Tap, double-tap,
+reactions and automations all work.
+
+**Option B: Chrome → ⋮ → Add to Home screen (needed for hold-to-talk).** The browser only
+allows microphone access over **HTTPS**, so open it through your Nabu Casa URL or your own
+SSL/Tailscale-HTTPS address instead of `http://…:8123`. Launched from the home screen it runs
+full-screen and asks the screen to stay awake.
+
+Either way:
+- Settings → Display → Screen timeout to max, and turn off Edge screen and Always On Display.
+- Volume up. The chords use the media volume.
+- **Battery:** a phone left on a charger 24/7 can swell. Put the charger on a smart plug and
+  let HA keep the battery between about 30% and 80% using the Companion app's
+  `sensor.<phone>_battery_level`.
+- Stand it in landscape. A cheap phone stand works. Glue felt "rocks" or a 3D-printed shell
+  around the bezel if you want it to look like a creature instead of a phone.
+
+## 3. Make him smart (optional)
+
+Hold-to-talk sends your words to HA's Assist. With the default agent he can do
+"turn on the kitchen light" style commands and the reply gets rewritten into Rocky-speak.
+For real conversation, set up an LLM agent (Claude, OpenAI, Ollama…) with the prompt in
+[`homeassistant/rocky_prompt.md`](homeassistant/rocky_prompt.md), put its id
+(e.g. `conversation.rocky`) in Settings, and untick *Rewrite replies*.
+
+## 4. Make him talk from automations
+
+```yaml
+actions:
+  - event: rocky_say
+    event_data:
+      message: "Pizza arrive! Food for human. Go go go!"
+      mood: excited        # idle happy excited curious sad alarm sleepy
+      wave: true           # wave a leg
+      raw: true            # true = say exactly this; false = auto-Rocky-ify plain English
+```
+
+`rocky_mood` (`{mood, seconds}`) changes his posture without speaking. When you tap him he
+fires `rocky_poked` (`{count}`) for your own automations. See
+[`homeassistant/rocky_automations.yaml`](homeassistant/rocky_automations.yaml).
+
+## 5. Customise
+
+Edit `rocky/js/config.js`. The `reactions` list matches entity ids with globs
+(`person.*`, `binary_sensor.*door*`) and `to`/`from` states, picks a random line
+(`{name}` = friendly name), sets a mood and has a cooldown. You also set quiet hours,
+the weather entity, chord volume, TTS pitch/rate, and `moodScripts` there. `moodScripts`
+runs an HA script when a mood starts, for example the ESPHome wiggle base in `esphome/`.
+
+## Local preview
+
+```bash
+cd rocky && python3 -m http.server 8000
+```
+
+Open `http://localhost:8000/?demo=1`.
