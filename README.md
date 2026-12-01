@@ -50,6 +50,8 @@ the satellite do the voice work:
 - **Holding the screen** starts a conversation on the satellite with
   `assist_satellite.start_conversation`, so you can talk without the wake word.
 - The phone's microphone stays with the satellite. Rocky never opens it in this mode.
+- **Wake word "Hey Rocky":** see [`homeassistant/wake_word.md`](homeassistant/wake_word.md) to
+  train a custom wake word and add it to the satellite.
 
 **Fully Kiosk setup (no APK needed)**
 1. Copy `rocky/` to `/config/www/rocky/` on HA (see step 1 below).
