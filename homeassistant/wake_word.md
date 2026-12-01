@@ -67,6 +67,12 @@ Test results (fresh voices it never trained on):
 - About 0.4 false wakes per hour at threshold 0.5 on 11 hours of mixed speech and music;
   about 0.2 at 0.8.
 
+[`wakeword/hey_rocky_v2.tflite`](wakeword/hey_rocky_v2.tflite) is a larger alternative. It catches
+slightly more (59% vs 54% on hard noisy test clips) but has more false wakes at the same
+setting (0.8/hour at threshold 0.5). Use it with the threshold raised to about 0.9, where it
+matches v1. It also ignores "the rocket launch was rocky…". Start with v1. Try v2 if he
+misses you too often.
+
 ## 5. Train your own (optional)
 
 To train your own version (or a different phrase), use Home Assistant's free online
