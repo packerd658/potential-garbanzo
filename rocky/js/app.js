@@ -476,6 +476,7 @@ function openSettings() {
   $("bootRow").hidden = !native;
   $("wakeRow").hidden = !(native && native.startMic);
   $("sWake").checked = !!S.wakeWord;
+  showWakeDiag();
   if (native) $("sBoot").checked = native.getLaunchOnBoot();
   $("sToken").value = local.token || "";
   $("sAgent").value = S.conversationAgent || "";
@@ -521,6 +522,25 @@ $("sConn").addEventListener("click", async () => {
 });
 $("sTest").addEventListener("click", () => { voice.unlock(); voice.say("Test test. I am " + S.name + ". Sound good, question?", "happy"); });
 $("sClose").addEventListener("click", () => panel.close());
+// live wake word diagnostics while Settings is open
+function showWakeDiag() {
+  const box = $("wakeDiag");
+  box.hidden = !(native && native.startMic);
+  if (box.hidden) return;
+  clearInterval(showWakeDiag.t);
+  showWakeDiag.t = setInterval(() => {
+    if (!panel.open) return clearInterval(showWakeDiag.t);
+    if (!ears) { $("wakeInfo").textContent = S.wakeWord ? "Wake word is off until Rocky is connected to Home Assistant." : "Wake word listening is turned off."; return; }
+    const st = ears.stats;
+    $("micLevel").style.width = Math.round(st.level * 100) + "%";
+    const state = !ears.running ? "not started" : ears.paused ? "paused while Rocky talks" : ears.runId !== null ? "listening" : "starting…";
+    $("wakeInfo").textContent =
+      `Microphone: ${st.level > 0.02 ? "hearing sound" : "quiet / no sound"} · Wake word: ${state} · ` +
+      `Audio sent to HA: ${st.chunks} chunks · Pipeline runs: ${st.runs} · Wake words detected: ${st.wakes}` +
+      (st.last ? ` · Last event: ${st.last}` : "") + (st.error ? ` · Last error: ${st.error}` : "");
+  }, 250);
+}
+
 // Android back button toggles settings
 window.rockyBack = () => (panel.open ? panel.close() : openSettings());
 

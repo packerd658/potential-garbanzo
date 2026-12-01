@@ -141,6 +141,9 @@ dialog select {
 .face-svg .glint { fill: #1a1a1a; }
 .face-svg .lid { fill: #000; }
 .face-svg .eye { filter: drop-shadow(0 0 6px color-mix(in srgb, var(--eye) 45%, transparent)); }
+#wakeDiag { margin: 4px 0 10px; font-size: 13px; color: var(--muted); line-height: 1.4; }
+#wakeDiag .meter { height: 8px; border-radius: 4px; background: #110e0c; overflow: hidden; margin-bottom: 6px; }
+#micLevel { display: block; height: 100%; width: 0; background: #5ff0d0; transition: width .1s; }
 #sResult { margin: 8px 0 4px; padding: 10px 12px; border-radius: 10px; background: #2a231e; font-size: 14px; line-height: 1.35; color: var(--text); }
 #sResult[data-ok="yes"] { background: #183524; }
 #sResult[data-ok="no"] { background: #3d1d18; }

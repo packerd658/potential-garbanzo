@@ -69,6 +69,10 @@
     </label>
     <label class="row"><input id="sRockify" type="checkbox"> Rewrite replies in Rocky-speak</label>
     <label class="row" id="wakeRow" hidden><input id="sWake" type="checkbox"> Listen for wake word (uses the phone microphone)</label>
+    <div id="wakeDiag" hidden>
+      <div class="meter"><span id="micLevel"></span></div>
+      <div id="wakeInfo"></div>
+    </div>
     <label class="row" id="bootRow" hidden><input id="sBoot" type="checkbox"> Start Rocky when the phone boots</label>
     <label>Chord volume <input id="sVol" type="range" min="0" max="1" step="0.05"></label>
     <div class="buttons">

@@ -30,6 +30,8 @@ export class WakeWord {
     this.streaming = false;
     this.failures = 0;
     this.conversationId = undefined;
+    // live diagnostics shown in Settings
+    this.stats = { runs: 0, chunks: 0, level: 0, last: "", error: "", wakes: 0 };
     window.__rockyMic = (b64) => this._audio(b64);
   }
 
@@ -63,8 +65,15 @@ export class WakeWord {
   }
 
   _audio(b64) {
+    const bytes = b64ToBytes(b64);
+    // microphone loudness 0..1 for the level meter
+    const pcm = new Int16Array(bytes.buffer, 0, bytes.length >> 1);
+    let s = 0;
+    for (let i = 0; i < pcm.length; i += 4) s += pcm[i] * pcm[i];
+    this.stats.level = Math.min(1, Math.sqrt(s / (pcm.length / 4 || 1)) / 6000);
     if (!this.streaming || this.paused || this.handler === null) return;
-    this.ha.sendAudio(this.handler, b64ToBytes(b64));
+    this.stats.chunks++;
+    this.ha.sendAudio(this.handler, bytes);
   }
 
   _finishRun(sendEnd) {
@@ -93,15 +102,17 @@ export class WakeWord {
     };
     this.cb.onState?.(startStage === "wake_word" ? "waiting" : "listening");
 
+    this.stats.runs++;
     const onEvent = (ev) => {
       const d = ev.data || {};
+      this.stats.last = ev.type;
       switch (ev.type) {
         case "run-start":
           this.handler = d.runner_data?.stt_binary_handler_id ?? null;
           this.streaming = this.handler !== null;
           break;
         case "wake_word-end":
-          if (d.wake_word_output && Object.keys(d.wake_word_output).length) { this.failures = 0; this.cb.onWake?.(); }
+          if (d.wake_word_output && Object.keys(d.wake_word_output).length) { this.failures = 0; this.stats.wakes++; this.cb.onWake?.(); }
           break;
         case "stt-vad-end":
         case "stt-end":
@@ -142,6 +153,7 @@ export class WakeWord {
   }
 
   _onError(code, message) {
+    this.stats.error = `${code}${message ? ": " + message : ""}`;
     // timeouts and "no speech" are normal; anything else is worth reporting once
     if (["wake-word-timeout", "stt-no-text-recognized", "stt-stream-failed"].includes(code)) return;
     this.failures++;
