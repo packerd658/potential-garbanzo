@@ -48,7 +48,26 @@ word, and his eyes switch to *listening*. Then say "turn on the kitchen light".
 
 Tap ⚙ to turn *Listen for wake word* on or off.
 
-## 4. Make "Hey Rocky"
+## 4. Use the ready-made "Hey Rocky" model
+
+[`wakeword/hey_rocky.tflite`](wakeword/hey_rocky.tflite) is an openWakeWord model already
+trained for "hey rocky":
+- 5,000 synthetic speakers, plus sound-alikes like "hey ricky" and "hey becky" as negatives
+- about 2,000 hours of ordinary audio as negatives
+
+1. Copy `hey_rocky.tflite` into `/share/openwakeword/` on HA. Use the Samba share or File
+   editor add-on, and create the folder if needed.
+2. Restart the **openWakeWord** add-on.
+3. In your assistant's **⋮ → wake word** setting, choose **hey_rocky**.
+
+Test results (fresh voices it never trained on):
+- "hey rocky" at the start of a sentence: 20/20 detected.
+- Mid-sentence ("okay so hey rocky…"): usually not detected, so start with it.
+- "hey rocket" sounds almost identical and can wake him.
+- About 0.4 false wakes per hour at threshold 0.5 on 11 hours of mixed speech and music;
+  about 0.2 at 0.8.
+
+## 5. Train your own (optional)
 
 There is no ready-made "Hey Rocky" model, so train one with Home Assistant's free online
 notebook:
