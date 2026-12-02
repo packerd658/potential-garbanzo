@@ -54,8 +54,8 @@ class RockyBridge(private val activity: MainActivity, private val web: WebView) 
             override fun onStart(id: String) {}
             override fun onDone(id: String) = emit("ttsDone", "id" to id)
             @Deprecated("Deprecated in Java")
-            override fun onError(id: String) = emit("ttsDone", "id" to id)
-            override fun onError(id: String, errorCode: Int) = emit("ttsDone", "id" to id)
+            override fun onError(id: String) = emit("ttsDone", "id" to id, "error" to "speech failed")
+            override fun onError(id: String, errorCode: Int) = emit("ttsDone", "id" to id, "error" to "speech failed (code $errorCode)")
         })
     }
 
@@ -198,16 +198,36 @@ class RockyBridge(private val activity: MainActivity, private val web: WebView) 
     fun speak(text: String, lang: String, pitch: Float, rate: Float, id: String) = main.post {
         val job: () -> Unit = {
             val engine = tts
-            if (!ttsReady || engine == null) emit("ttsDone", "id" to id)
+            if (!ttsReady || engine == null) emit("ttsDone", "id" to id, "error" to "no text-to-speech engine on this phone")
             else {
-                engine.language = Locale.forLanguageTag(lang)
+                // try the exact language, then a common variant, else keep the engine default
+                val wanted = Locale.forLanguageTag(lang)
+                val fallbacks = listOf(wanted, Locale.US, Locale.UK, Locale.getDefault())
+                for (loc in fallbacks) {
+                    val r = engine.setLanguage(loc)
+                    if (r != TextToSpeech.LANG_MISSING_DATA && r != TextToSpeech.LANG_NOT_SUPPORTED) break
+                }
                 engine.setPitch(pitch)
                 engine.setSpeechRate(rate)
-                engine.speak(text, TextToSpeech.QUEUE_ADD, null, id)
+                if (engine.speak(text, TextToSpeech.QUEUE_ADD, null, id) == TextToSpeech.ERROR) {
+                    emit("ttsDone", "id" to id, "error" to "engine refused to speak")
+                }
                 Unit
             }
         }
         if (tts != null && !ttsReady && ttsQueue.size < 10) ttsQueue.add(job) else job()
+    }
+
+    /** Which TTS engine the phone has, for the Settings diagnostics. */
+    @JavascriptInterface
+    fun ttsInfo(): String {
+        val e = tts
+        val json = JSONObject().put("ready", ttsReady)
+        if (e != null) {
+            runCatching { json.put("engine", e.defaultEngine ?: "") }
+            runCatching { json.put("engines", org.json.JSONArray(e.engines.map { it.label ?: it.name })) }
+        }
+        return json.toString()
     }
 
     @JavascriptInterface

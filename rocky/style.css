@@ -141,6 +141,7 @@ dialog select {
 .face-svg .glint { fill: #1a1a1a; }
 .face-svg .lid { fill: #000; }
 .face-svg .eye { filter: drop-shadow(0 0 6px color-mix(in srgb, var(--eye) 45%, transparent)); }
+#voiceDiag { margin: -2px 0 10px; font-size: 13px; color: var(--muted); line-height: 1.4; }
 #wakeDiag { margin: 4px 0 10px; font-size: 13px; color: var(--muted); line-height: 1.4; }
 #wakeDiag .meter { height: 8px; border-radius: 4px; background: #110e0c; overflow: hidden; margin-bottom: 6px; }
 #micLevel { display: block; height: 100%; width: 0; background: #5ff0d0; transition: width .1s; }

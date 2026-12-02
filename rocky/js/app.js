@@ -75,23 +75,32 @@ function fetchable(pathOrUrl) {
   if (/^https?:/.test(path)) return path;
   return native ? "/ha" + path : ha.url(path);
 }
+let ttsEngines = [];
+let voiceStatus = "Rocky hasn't spoken yet.";
 async function findTtsEngine() {
-  ttsEngine = S.ttsEngine || null;
-  if (ttsEngine) return;
   try {
-    const ids = (await ha.getStates()).map((s) => s.entity_id).filter((id) => id.startsWith("tts."));
-    ttsEngine = ids.find((id) => /piper|wyoming|android/i.test(id)) || ids[0] || null;
+    ttsEngines = (await ha.getStates()).map((s) => s.entity_id).filter((id) => id.startsWith("tts."));
   } catch {}
+  ttsEngine = S.ttsEngine || ttsEngines.find((id) => /piper|wyoming|android/i.test(id)) || ttsEngines[0] || null;
+}
+async function phoneVoice(text, why) {
+  const r = await voice.tts(text);
+  voiceStatus = (why ? why + " → " : "") + (r && r.error ? "phone voice failed: " + r.error : "spoke with the phone's voice.");
 }
 async function rockyVoice(text) {
-  if (!ttsEngine || !ha.connected) return voice.tts(text);
+  if (!ha.connected) return phoneVoice(text, "Not connected to HA");
+  if (!ttsEngine) return phoneVoice(text, "HA has no text-to-speech engine (tts.*)");
+  const t0 = Date.now();
   try {
     voice.unlock();
-    const url = await ha.ttsUrl(ttsEngine, text, S.language);
+    let url;
+    try { url = await ha.ttsUrl(ttsEngine, text, S.ttsLanguage || undefined); }
+    catch (e) { throw new Error(`${ttsEngine} refused: ${e.message}`); }
     await playRockyVoice(voice.ctx, fetchable(url), { preset: S.voice, volume: 1, onLevel: mouth });
+    voiceStatus = `Spoke with ${ttsEngine} + Rocky effects (${((Date.now() - t0) / 1000).toFixed(1)} s).`;
   } catch (e) {
     console.warn("Rocky voice failed, using phone TTS", e);
-    await voice.tts(text);
+    await phoneVoice(text, "HA voice failed: " + e.message);
   }
 }
 async function playReplyAudio(url) {
@@ -498,6 +507,24 @@ function openSettings() {
   $("sVol").value = S.chordVolume;
   $("sStyle").value = S.style === "rocky" ? "rocky" : "eyes";
   $("sVoice").value = S.voice || "rocky";
+  const eng = $("sTtsEngine");
+  eng.innerHTML = "";
+  eng.append(new Option(`Automatic${ttsEngine && !S.ttsEngine ? " (" + ttsEngine + ")" : ""}`, ""));
+  ttsEngines.forEach((id) => eng.append(new Option(id, id)));
+  eng.value = S.ttsEngine || "";
+  clearInterval(openSettings.vt);
+  const showVoice = () => {
+    let info = "Voice: " + voiceStatus;
+    if (native?.ttsInfo) {
+      try {
+        const n = JSON.parse(native.ttsInfo());
+        info += `\nPhone speech engine: ${n.ready ? (n.engine || "ready") : "none / not ready"}` + (n.engines && n.engines.length ? ` (installed: ${n.engines.join(", ")})` : "");
+      } catch {}
+    }
+    $("voiceDiag").innerText = info;
+  };
+  showVoice();
+  openSettings.vt = setInterval(() => (panel.open ? showVoice() : clearInterval(openSettings.vt)), 500);
   panel.showModal();
 }
 $("gear").addEventListener("click", (e) => { e.stopPropagation(); openSettings(); });
@@ -514,6 +541,7 @@ $("sSave").addEventListener("click", () => {
     chordVolume: parseFloat($("sVol").value),
     style: $("sStyle").value,
     voice: $("sVoice").value,
+    ttsEngine: $("sTtsEngine").value,
     wakeWord: $("sWake").checked,
   });
   save(local);

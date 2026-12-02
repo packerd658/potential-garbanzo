@@ -11,7 +11,7 @@ const ttsWaiters = new Map();
 window.__rockyNative = (ev) => {
   if (ev.kind === "ttsDone") {
     const r = ttsWaiters.get(ev.id);
-    if (r) { ttsWaiters.delete(ev.id); r(); }
+    if (r) { ttsWaiters.delete(ev.id); r(ev.error ? { error: ev.error } : { ok: true }); }
     return;
   }
   (handlers[ev.kind] || []).forEach((cb) => cb(ev));
@@ -23,7 +23,7 @@ export function nativeSpeak(text, { lang, pitch, rate }) {
   const id = String(++seq);
   return new Promise((resolve) => {
     ttsWaiters.set(id, resolve);
-    setTimeout(() => { if (ttsWaiters.delete(id)) resolve(); }, 4000 + text.length * 120);
+    setTimeout(() => { if (ttsWaiters.delete(id)) resolve({ error: "no answer from the phone's speech engine" }); }, 4000 + text.length * 120);
     native.speak(text, lang || "en", pitch, rate, id);
   });
 }

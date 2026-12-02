@@ -171,6 +171,8 @@ export class HomeAssistant {
   }
 
   // Ask HA's text-to-speech for an audio URL (works over the WebSocket, so no CORS issues).
+  // Leave `language` out to use the engine's own default (engines often want
+  // "en-US" / "en_US" rather than "en" and refuse anything else).
   async ttsUrl(engine, message, language) {
     let id = `media-source://tts/${engine}?message=${encodeURIComponent(message)}`;
     if (language) id += `&language=${encodeURIComponent(language)}`;
