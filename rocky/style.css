@@ -148,6 +148,12 @@ dialog input[type=url], dialog input[type=password], dialog input[type=text] {
   background: #110e0c; color: var(--text); border: 1px solid #3a322b; border-radius: 10px; font-size: 16px;
 }
 dialog input[type=range] { width: 100%; }
+dialog .timeRow { display: flex; gap: 12px; }
+dialog .timeRow label { flex: 1; }
+dialog input[type=time] {
+  display: block; width: 100%; margin-top: 4px; padding: 9px 10px;
+  background: #110e0c; color: var(--text); border: 1px solid #3a322b; border-radius: 10px; font-size: 16px;
+}
 dialog select {
   display: block; width: 100%; margin-top: 4px; padding: 10px 12px;
   background: #110e0c; color: var(--text); border: 1px solid #3a322b; border-radius: 10px; font-size: 16px;

@@ -157,11 +157,19 @@ function subtitleNote(text) {
 }
 
 // ---------- time of day ----------
+// minutes since midnight from "20:30", "8:00" or a number of hours (23)
+function toMinutes(t) {
+  if (t == null || t === "") return null;
+  if (typeof t === "number") return t * 60;
+  const m = String(t).match(/^(\d{1,2})(?::(\d{2}))?$/);
+  return m ? Number(m[1]) * 60 + Number(m[2] || 0) : null;
+}
 function isNight() {
-  const h = new Date().getHours();
-  const { start, end } = S.sleep || {};
-  if (start == null) return false;
-  return start > end ? h >= start || h < end : h >= start && h < end;
+  const d = new Date();
+  const now = d.getHours() * 60 + d.getMinutes();
+  const start = toMinutes(S.sleep?.start), end = toMinutes(S.sleep?.end);
+  if (start == null || end == null || start === end) return false;
+  return start > end ? now >= start || now < end : now >= start && now < end;
 }
 
 function tickClock() {
@@ -578,6 +586,9 @@ function openSettings() {
   $("sStyle").value = S.style === "rocky" ? "rocky" : "eyes";
   $("sVoice").value = S.voice || "rocky";
   $("sSaver").value = String(S.screensaverMinutes ?? 5);
+  const hhmm = (t) => { const m = toMinutes(t); return m == null ? "" : String(Math.floor(m / 60)).padStart(2, "0") + ":" + String(m % 60).padStart(2, "0"); };
+  $("sNightStart").value = hhmm(S.sleep?.start);
+  $("sNightEnd").value = hhmm(S.sleep?.end);
   const eng = $("sTtsEngine");
   eng.innerHTML = "";
   eng.append(new Option(`Automatic${ttsEngine && !S.ttsEngine ? " (" + ttsEngine + ")" : ""}`, ""));
@@ -613,6 +624,7 @@ $("sSave").addEventListener("click", () => {
     style: $("sStyle").value,
     voice: $("sVoice").value,
     screensaverMinutes: Number($("sSaver").value),
+    sleep: { start: $("sNightStart").value, end: $("sNightEnd").value },
     ttsEngine: $("sTtsEngine").value,
     wakeWord: $("sWake").checked,
   });

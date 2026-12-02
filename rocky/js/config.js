@@ -42,7 +42,9 @@ export default {
   ttsRate: 1.05,
 
   // Quiet hours: Rocky sleeps (dim, no idle chatter). 24h clock.
-  sleep: { start: 23, end: 7 },
+  // Night mode (dim screen, Rocky sleeps, closed-eye screensaver).
+  // "HH:MM" 24-hour times, or whole hours as numbers.
+  sleep: { start: "20:30", end: "08:00" },
   idleChatter: true,
 
   // Screensaver: after this many quiet minutes show a dim, drifting clock with
