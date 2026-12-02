@@ -24,6 +24,15 @@
   <div id="subtitle" aria-live="polite"></div>
   <div id="note"></div>
 
+  <div id="saver" hidden>
+    <div id="saverBox">
+      <div id="sTime"></div>
+      <div id="sDate"></div>
+      <div id="sWeather"></div>
+      <div class="saver-eyes"><span></span><span></span></div>
+    </div>
+  </div>
+
   <div id="tapToWake">
     <div>
       <div class="big">Tap to wake</div>
@@ -78,6 +87,16 @@
       <div id="wakeInfo"></div>
     </div>
     <label class="row" id="bootRow" hidden><input id="sBoot" type="checkbox"> Start Rocky when the phone boots</label>
+    <label>Screensaver
+      <select id="sSaver">
+        <option value="0">Off</option>
+        <option value="1">After 1 minute</option>
+        <option value="2">After 2 minutes</option>
+        <option value="5">After 5 minutes</option>
+        <option value="10">After 10 minutes</option>
+        <option value="30">After 30 minutes</option>
+      </select>
+    </label>
     <label>Chord volume <input id="sVol" type="range" min="0" max="1" step="0.05"></label>
     <div class="buttons">
       <button id="sTest" type="button">Test voice</button>

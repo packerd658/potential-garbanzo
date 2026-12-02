@@ -18,15 +18,17 @@ const S = { ...defaults, ...local };
 const $ = (id) => document.getElementById(id);
 document.documentElement.dataset.style = S.style === "rocky" ? "rocky" : "eyes";
 const body = S.style === "rocky" ? new Body($("stage")) : new Face($("stage"));
-if (native) {
-  // dim the real screen while he sleeps
+// real screen brightness (Android app): dim while asleep or in the screensaver
+let saverActive = false;
+let lastBrightness = null;
+function applyBrightness() {
+  if (!native) return;
+  const want = saverActive ? (isNight() ? 0.02 : 0.12) : body.mood === "sleepy" ? 0.03 : -1;
+  if (want !== lastBrightness) { lastBrightness = want; native.setBrightness(want); }
+}
+{
   const setMoodRaw = body.setMood.bind(body);
-  let dim = null;
-  body.setMood = (m) => {
-    setMoodRaw(m);
-    const want = m === "sleepy";
-    if (want !== dim) { dim = want; native.setBrightness(want ? 0.03 : -1); }
-  };
+  body.setMood = (m) => { setMoodRaw(m); applyBrightness(); };
 }
 const voice = new Voice(S);
 voice.onNote = (m, d) => body.note(m, d);
@@ -54,6 +56,7 @@ let subTimer;
 let sayQueue = Promise.resolve();
 function say(text, mood = "happy", opts = {}) {
   lastActivity = Date.now();
+  if (!opts.idle) wakeFromSaver(); // show his face when he has something to say
   sayQueue = sayQueue.then(async () => {
     ears?.pause(true); // don't let the mic hear Rocky talking
     try { await sayNow(text, mood, opts); } finally { ears?.pause(false); }
@@ -178,12 +181,73 @@ setInterval(() => {
 
   // idle behaviour every so often
   const quiet = (Date.now() - lastActivity) / 1000;
-  if (!n && awake && quiet > 90 && Math.random() < 0.25) {
+  if (!n && awake && !saverActive && quiet > 90 && Math.random() < 0.25) {
     lastActivity = Date.now();
-    if (S.idleChatter && Math.random() < 0.5) say(pick(LINES.idle), pick(["idle", "curious", "happy"]));
+    if (S.idleChatter && Math.random() < 0.5) say(pick(LINES.idle), pick(["idle", "curious", "happy"]), { idle: true });
     else { body.wave(2); voice.chirp("curious"); }
   }
 }, 15000);
+
+// ---------- screensaver ----------
+// After a few quiet minutes: a dim clock, date and weather with small blinking
+// eyes, drifting around the screen so nothing burns into the OLED panel.
+let lastUserActivity = Date.now();
+let weather = null;
+const saver = $("saver");
+function noteActivity() { lastUserActivity = Date.now(); }
+
+async function refreshWeather(force) {
+  if (!ha.connected || !S.weatherEntity) return;
+  if (weather && !force && Date.now() - weather.at < 10 * 60000) return;
+  try {
+    const w = (await ha.getStates()).find((s) => s.entity_id === S.weatherEntity);
+    if (w) weather = { at: Date.now(), state: w.state, temp: w.attributes.temperature, unit: w.attributes.temperature_unit || "" };
+  } catch {}
+}
+const WEATHER_ICON = { sunny: "☀", "clear-night": "☾", cloudy: "☁", partlycloudy: "⛅", rainy: "☂", pouring: "☂", snowy: "❄", "snowy-rainy": "❄", fog: "≋", windy: "≈", "windy-variant": "≈", lightning: "ϟ", "lightning-rainy": "ϟ", hail: "❄", exceptional: "!" };
+
+function drawSaver() {
+  const d = new Date();
+  $("sTime").textContent = d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+  $("sDate").textContent = d.toLocaleDateString([], { weekday: "long", month: "long", day: "numeric" });
+  $("sWeather").textContent = weather
+    ? `${WEATHER_ICON[weather.state] || ""} ${Math.round(weather.temp)}${weather.unit}  ${weather.state.replace(/-/g, " ").replace("partlycloudy", "partly cloudy")}`
+    : "";
+}
+function driftSaver() {
+  const box = $("saverBox");
+  const maxX = Math.max(0, innerWidth - box.offsetWidth - 24);
+  const maxY = Math.max(0, innerHeight - box.offsetHeight - 24);
+  box.style.transform = `translate(${12 + Math.random() * maxX}px, ${12 + Math.random() * maxY}px)`;
+}
+let saverTimers = [];
+function startSaver() {
+  if (saverActive) return;
+  saverActive = true;
+  saver.hidden = false;
+  saver.dataset.night = isNight() ? "yes" : "";
+  refreshWeather().then(drawSaver);
+  drawSaver();
+  requestAnimationFrame(driftSaver);
+  saverTimers = [setInterval(drawSaver, 10000), setInterval(driftSaver, 60000), setInterval(refreshWeather, 10 * 60000)];
+  requestAnimationFrame(() => saver.classList.add("on"));
+  applyBrightness();
+}
+function wakeFromSaver() {
+  noteActivity();
+  if (!saverActive) return;
+  saverActive = false;
+  saverTimers.forEach(clearInterval);
+  saver.classList.remove("on");
+  setTimeout(() => { if (!saverActive) saver.hidden = true; }, 600);
+  applyBrightness();
+}
+saver.addEventListener("pointerdown", (e) => { e.preventDefault(); e.stopPropagation(); wakeFromSaver(); voice.chirp("wake"); });
+setInterval(() => {
+  const mins = Number(S.screensaverMinutes) || 0;
+  if (!mins || saverActive || panel?.open) return;
+  if (Date.now() - lastUserActivity > mins * 60000 && !$("subtitle").classList.contains("show")) startSaver();
+}, 5000);
 
 // ---------- touch ----------
 const stage = $("stage");
@@ -191,6 +255,7 @@ let pressTimer, pressed = false, longPressed = false, lastTap = 0, pokeCount = 0
 
 stage.addEventListener("pointerdown", (e) => {
   e.preventDefault();
+  noteActivity();
   wake();
   if (body.lookAt) body.lookAt((e.clientX / innerWidth) * 2 - 1, (e.clientY / innerHeight) * 2 - 1);
   pressed = true; longPressed = false;
@@ -357,7 +422,7 @@ voice.ttsOverride = (text) => {
 function onSatelliteState(st) {
   clearInterval(satTalk);
   satTalk = null;
-  if (st === "listening") { wakeQuietly(); lastActivity = Date.now(); setMood("listening"); }
+  if (st === "listening") { wakeFromSaver(); wakeQuietly(); lastActivity = Date.now(); setMood("listening"); }
   else if (st === "processing") setMood("curious");
   else if (st === "responding") {
     if (["listening", "curious", "idle", "sleepy"].includes(body.mood)) setMood("happy");
@@ -369,6 +434,7 @@ function onSatelliteState(st) {
 // ---------- wake word (Android app: phone mic -> HA Assist pipeline) ----------
 const ears = native && native.startMic && S.wakeWord && !demo ? new WakeWord(ha, S, {
   onWake() {
+    wakeFromSaver();
     wakeQuietly();
     lastActivity = Date.now();
     voice.chirp("listen");
@@ -440,6 +506,10 @@ ha.subscribe("rocky_say", (ev) => {
 ha.subscribe("rocky_mood", (ev) => setMood(ev.data?.mood || "idle", ev.data?.seconds || 6));
 
 ha.subscribe("state_changed", (ev) => {
+  if (ev.data?.entity_id === S.weatherEntity && ev.data.new_state) {
+    const w = ev.data.new_state;
+    weather = { at: Date.now(), state: w.state, temp: w.attributes?.temperature, unit: w.attributes?.temperature_unit || "" };
+  }
   if (satellite && ev.data?.entity_id === satellite) { onSatelliteState(ev.data.new_state?.state); return; }
   const r = reactions.match(ev);
   if (!r) return;
@@ -507,6 +577,7 @@ function openSettings() {
   $("sVol").value = S.chordVolume;
   $("sStyle").value = S.style === "rocky" ? "rocky" : "eyes";
   $("sVoice").value = S.voice || "rocky";
+  $("sSaver").value = String(S.screensaverMinutes ?? 5);
   const eng = $("sTtsEngine");
   eng.innerHTML = "";
   eng.append(new Option(`Automatic${ttsEngine && !S.ttsEngine ? " (" + ttsEngine + ")" : ""}`, ""));
@@ -541,6 +612,7 @@ $("sSave").addEventListener("click", () => {
     chordVolume: parseFloat($("sVol").value),
     style: $("sStyle").value,
     voice: $("sVoice").value,
+    screensaverMinutes: Number($("sSaver").value),
     ttsEngine: $("sTtsEngine").value,
     wakeWord: $("sWake").checked,
   });

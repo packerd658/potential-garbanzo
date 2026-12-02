@@ -45,6 +45,10 @@ export default {
   sleep: { start: 23, end: 7 },
   idleChatter: true,
 
+  // Screensaver: after this many quiet minutes show a dim, drifting clock with
+  // date, weather and small blinking eyes (protects the OLED screen). 0 = off.
+  screensaverMinutes: 5,
+
   weatherEntity: "weather.home", // used for the double-tap report
 
   // Optional HA scripts run when a mood starts (e.g. the ESPHome wiggle base).

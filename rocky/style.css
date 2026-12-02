@@ -100,6 +100,29 @@ body::after { /* mood tint */
 #note.show { opacity: 1; }
 #subtitle.show, #heard.show { opacity: 1; transform: translateX(-50%); }
 
+/* ---- screensaver ---- */
+#saver {
+  position: fixed; inset: 0; z-index: 8; background: #000;
+  opacity: 0; transition: opacity .6s; touch-action: none;
+}
+#saver.on { opacity: 1; }
+#saverBox {
+  position: absolute; left: 0; top: 0; text-align: center;
+  color: #9a948c; /* not pure white: gentler on OLED */
+  transition: transform 4s ease-in-out;
+}
+#sTime { font-size: clamp(48px, 22vmin, 180px); font-weight: 200; line-height: 1; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+#sDate { font-size: clamp(14px, 4.5vmin, 34px); margin-top: .4em; color: #7d776f; }
+#sWeather { font-size: clamp(13px, 4vmin, 28px); margin-top: .3em; color: #7d776f; white-space: pre; }
+#saver[data-night="yes"] #saverBox { color: #5d5852; }
+.saver-eyes { display: flex; gap: 14px; justify-content: center; margin-top: 1em; }
+.saver-eyes span {
+  width: clamp(14px, 3.4vmin, 26px); height: clamp(16px, 4vmin, 30px); border-radius: 45%;
+  background: #8a847c; animation: saverBlink 7s infinite;
+}
+#saver[data-night="yes"] .saver-eyes span { height: 3px; border-radius: 2px; margin-top: 10px; animation: none; }
+@keyframes saverBlink { 0%, 94%, 100% { transform: scaleY(1); } 96% { transform: scaleY(.1); } }
+
 #tapToWake {
   position: fixed; inset: 0; z-index: 10;
   display: flex; align-items: flex-end; justify-content: center;
