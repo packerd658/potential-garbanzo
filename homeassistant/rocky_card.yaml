@@ -1,0 +1,94 @@
+# Rocky dashboard card: hunger + boredom meters with Feed and Play buttons.
+#
+# HOW TO ADD IT
+#   Dashboard → ✏ Edit dashboard → + Add card → scroll down → Manual →
+#   replace everything with this file → Save.
+#
+# Uses the helpers Rocky creates by himself when the app connects:
+#   input_number.rocky_hunger, input_number.rocky_boredom  (0–100 %, updated by Rocky)
+#   input_button.feed_rocky, input_button.play_with_rocky
+
+type: vertical-stack
+cards:
+  - type: heading
+    heading: Rocky
+    icon: mdi:robot-happy-outline
+
+  - type: horizontal-stack
+    cards:
+      - type: gauge
+        entity: input_number.rocky_hunger
+        name: Hunger
+        unit: "%"
+        min: 0
+        max: 100
+        needle: true
+        segments:
+          - from: 0
+            color: "#4caf50"     # full
+            label: Full
+          - from: 43
+            color: "#ffc107"     # peckish
+            label: Peckish
+          - from: 71
+            color: "#ff9800"     # hungry
+            label: Hungry
+          - from: 95
+            color: "#f44336"     # starving
+            label: Starving
+        tap_action:
+          action: perform-action
+          perform_action: input_button.press
+          target:
+            entity_id: input_button.feed_rocky
+
+      - type: gauge
+        entity: input_number.rocky_boredom
+        name: Boredom
+        unit: "%"
+        min: 0
+        max: 100
+        needle: true
+        segments:
+          - from: 0
+            color: "#4caf50"     # happy
+            label: Happy
+          - from: 33
+            color: "#ffc107"     # restless
+            label: Restless
+          - from: 67
+            color: "#9c7fe0"     # bored
+            label: Bored
+          - from: 95
+            color: "#673ab7"     # very bored
+            label: Very bored
+        tap_action:
+          action: perform-action
+          perform_action: input_button.press
+          target:
+            entity_id: input_button.play_with_rocky
+
+  - type: horizontal-stack
+    cards:
+      - type: tile
+        entity: input_button.feed_rocky
+        name: Feed Rocky
+        icon: mdi:food-apple
+        color: orange
+        vertical: true
+        tap_action:
+          action: perform-action
+          perform_action: input_button.press
+          target:
+            entity_id: input_button.feed_rocky
+      - type: tile
+        entity: input_button.play_with_rocky
+        name: Play with Rocky
+        icon: mdi:gamepad-variant
+        color: purple
+        vertical: true
+        tap_action:
+          action: perform-action
+          perform_action: input_button.press
+          target:
+            entity_id: input_button.play_with_rocky

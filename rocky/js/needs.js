@@ -10,6 +10,7 @@ export const NEED_TYPES = {
     statuses: ["full", "peckish", "hungry", "starving"],
     entityKey: "feedEntity", defaultEntity: "input_button.feed_rocky",
     buttonName: "Feed Rocky", icon: "mdi:food-apple",
+    meterName: "Rocky hunger", meterEntity: "input_number.rocky_hunger", meterIcon: "mdi:food-drumstick",
     enabledKey: "hunger", createKey: "createFeedButton",
     thresholds: (s) => [s.peckishAfterHours || 6, s.hungryAfterHours || 10, s.starvingAfterHours || 14],
     event: "rocky_hunger", storage: "rocky.lastFed",
@@ -19,6 +20,7 @@ export const NEED_TYPES = {
     statuses: ["happy", "restless", "bored", "very bored"],
     entityKey: "playEntity", defaultEntity: "input_button.play_with_rocky",
     buttonName: "Play with Rocky", icon: "mdi:gamepad-variant",
+    meterName: "Rocky boredom", meterEntity: "input_number.rocky_boredom", meterIcon: "mdi:emoticon-neutral-outline",
     enabledKey: "boredom", createKey: "createPlayButton",
     thresholds: (s) => [s.restlessAfterHours || 2, s.boredAfterHours || 4, s.veryBoredAfterHours || 6],
     event: "rocky_boredom", storage: "rocky.lastPlayed",
@@ -41,11 +43,24 @@ export class Need {
 
   get enabled() { return this.settings[this.t.enabledKey] !== false; }
 
-  // Call when connected to HA: find (or create) the button.
+  // Call when connected to HA: find (or create) the button and the meter.
   async connect() {
     if (!this.enabled) return;
-    let st;
-    try { st = (await this.ha.getStates()).find((s) => s.entity_id === this.entity); } catch {}
+    let st, states = [];
+    try { states = await this.ha.getStates(); } catch {}
+    st = states.find((s) => s.entity_id === this.entity);
+    // 0-100 % meter helper for dashboards (input_number, kept up to date by Rocky)
+    this.meterOk = states.some((s) => s.entity_id === this.t.meterEntity);
+    if (!this.meterOk && this.settings.createMeters !== false) {
+      try {
+        await this.ha.send({ type: "input_number/create", name: this.t.meterName, min: 0, max: 100, step: 1,
+          mode: "box", unit_of_measurement: "%", icon: this.t.meterIcon });
+        this.meterOk = true;
+      } catch (e) {
+        this.error = `Couldn't create the ${this.t.meterName} meter: ${e.message}`;
+      }
+    }
+    this._lastKey = null; this._lastPercent = null; // push current values after (re)connecting
     if (!st && this.settings[this.t.createKey] !== false && this.entity === this.t.defaultEntity) {
       try {
         await this.ha.send({ type: "input_button/create", name: this.t.buttonName, icon: this.t.icon });
@@ -130,6 +145,10 @@ export class Need {
     const key = this.status + "|" + this.percent();
     const now = Date.now();
     if (key === this._lastKey && now - (this._lastAt || 0) < 5 * 60000) return;
+    if (this.meterOk && this._lastPercent !== this.percent()) {
+      this._lastPercent = this.percent();
+      this.ha.callService("input_number", "set_value", { entity_id: this.t.meterEntity, value: this.percent() }).catch(() => {});
+    }
     this._lastKey = key; this._lastAt = now;
     const hours = Math.round(this.awakeHoursSince() * 10) / 10;
     this.ha.fireEvent(this.t.event, {

@@ -68,6 +68,9 @@ export default {
   restlessAfterHours: 2,  // awake hours since the last play
   boredAfterHours: 4,
   veryBoredAfterHours: 6,
+  // Keep input_number.rocky_hunger / input_number.rocky_boredom (0-100 %) up
+  // to date for dashboard meters (created automatically).
+  createMeters: true,
 
   weatherEntity: "weather.home", // used for the double-tap report
 

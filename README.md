@@ -144,8 +144,10 @@ Rocky gets bored too. You play with him with a **Play with Rocky** button in the
   Eridian, or plays a "guess my number" game he always lets you win.
 - **In Rocky's Settings:** a boredom status line and a **Play now** button.
 - **In HA:**
-  - a `sensor.rocky_boredom` gauge and a dashboard card with both buttons in
-    [`homeassistant/rocky_hunger.yaml`](homeassistant/rocky_hunger.yaml)
+  - a ready-made **meter card** with hunger and boredom gauges plus Feed and Play buttons:
+    [`homeassistant/rocky_card.yaml`](homeassistant/rocky_card.yaml). Rocky creates and updates
+    the `input_number.rocky_hunger` and `input_number.rocky_boredom` helpers it uses, so you
+    don't have to edit any YAML config.
   - a paste-in phone reminder with a **Play with Rocky** button in
     [`homeassistant/rocky_play_reminder.yaml`](homeassistant/rocky_play_reminder.yaml)
 
