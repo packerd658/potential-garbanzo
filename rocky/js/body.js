@@ -38,6 +38,7 @@ const MOODS = {
   sad:       { height: 62,  bounce: 1.5, speed: 0.7,  tap: 0,    tilt: -7,  sway: 2,  shake: 0, glow: "#7f8fb5" },
   alarm:     { height: 100, bounce: 4,   speed: 8,    tap: 0.25, tilt: 0,   sway: 3,  shake: 3, glow: "#ff5640" },
   sleepy:    { height: 48,  bounce: 1.5, speed: 0.45, tap: 0,    tilt: -4,  sway: 0,  shake: 0, glow: "#4a5470" },
+  bored:     { height: 76, bounce: 1,   speed: 0.6,  tap: 0,    tilt: 5,   sway: 10, shake: 0, glow: "#9a8fd0" },
   hungry:    { height: 64, bounce: 1.5, speed: 0.8,  tap: 0,    tilt: -6,  sway: 2,  shake: 0, glow: "#e8a54b" },
   listening: { height: 100, bounce: 1,   speed: 1.5,  tap: 0,    tilt: -9,  sway: 3,  shake: 0, glow: "#5ff0d0" },
 };

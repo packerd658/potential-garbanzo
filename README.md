@@ -129,6 +129,29 @@ Rocky gets hungry, and you feed him with a **Feed Rocky** button in the Home Ass
 
 The times can be changed in `rocky/js/config.js`, or set `hunger: false` to turn it off.
 
+## Playing with Rocky
+
+Rocky gets bored too. You play with him with a **Play with Rocky** button in the HA app
+(`input_button.play_with_rocky`, also created automatically).
+
+- **How boredom builds:** faster than hunger, and only while he's awake.
+  - about 2 h: **restless**
+  - about 4 h: **bored**, with half-closed eyes glancing to the side, sighs, a lavender glow, and
+    asking you to play every 45 min
+  - about 6 h: **very bored**, asking every 25 min
+- **Hunger comes first:** if he's hungry and bored at the same time, he shows hunger.
+- **Pressing Play** starts a random mini-game: he sings a chord song, dances, counts to five in
+  Eridian, or plays a "guess my number" game he always lets you win.
+- **In Rocky's Settings:** a boredom status line and a **Play now** button.
+- **In HA:**
+  - a `sensor.rocky_boredom` gauge and a dashboard card with both buttons in
+    [`homeassistant/rocky_hunger.yaml`](homeassistant/rocky_hunger.yaml)
+  - a paste-in phone reminder with a **Play with Rocky** button in
+    [`homeassistant/rocky_play_reminder.yaml`](homeassistant/rocky_play_reminder.yaml)
+
+Change the times with `restlessAfterHours`, `boredAfterHours` and `veryBoredAfterHours` in
+`rocky/js/config.js`, or set `boredom: false` to turn it off.
+
 ## Android app
 
 `android/` is a small Kotlin app that bundles the web app and adds native features:

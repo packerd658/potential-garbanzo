@@ -24,12 +24,31 @@ template:
           last_fed: "{{ trigger.event.data.last_fed }}"
           hours_awake_since_fed: "{{ trigger.event.data.hours_awake_since_fed }}"
 
+#    Same idea for boredom (Rocky fires `rocky_boredom`):
+  - trigger:
+      - trigger: event
+        event_type: rocky_boredom
+    sensor:
+      - name: Rocky boredom
+        unique_id: rocky_boredom
+        unit_of_measurement: "%"
+        icon: >
+          {{ 'mdi:emoticon-happy-outline' if trigger.event.data.status in ['happy', 'restless'] else 'mdi:emoticon-neutral-outline' }}
+        state: "{{ trigger.event.data.percent }}"
+        attributes:
+          status: "{{ trigger.event.data.status }}"        # happy / restless / bored / very bored
+          last_played: "{{ trigger.event.data.last_played }}"
+          hours_awake_since_played: "{{ trigger.event.data.hours_awake_since_played }}"
+
 # 2) Phone reminders when he's hungry (with a Feed button in the notification):
 #    see rocky_feed_reminder.yaml, which you can paste as one automation in the UI.
 
-# 3) Dashboard card (Edit dashboard → Add card → Manual, paste this):
+# 3) Dashboard card with both buttons and gauges
+#    (Edit dashboard → Add card → Manual, paste this):
 #
-# type: vertical-stack
+# type: grid
+# columns: 2
+# square: false
 # cards:
 #   - type: tile
 #     entity: input_button.feed_rocky
@@ -40,10 +59,26 @@ template:
 #       perform_action: input_button.press
 #       target:
 #         entity_id: input_button.feed_rocky
+#   - type: tile
+#     entity: input_button.play_with_rocky
+#     name: Play with Rocky
+#     icon: mdi:gamepad-variant
+#     tap_action:
+#       action: perform-action
+#       perform_action: input_button.press
+#       target:
+#         entity_id: input_button.play_with_rocky
 #   - type: gauge
 #     entity: sensor.rocky_hunger
-#     name: Rocky hunger
+#     name: Hunger
 #     severity:
 #       green: 0
 #       yellow: 43
 #       red: 72
+#   - type: gauge
+#     entity: sensor.rocky_boredom
+#     name: Boredom
+#     severity:
+#       green: 0
+#       yellow: 34
+#       red: 67

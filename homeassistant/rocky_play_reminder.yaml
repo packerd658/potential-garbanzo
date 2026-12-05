@@ -1,0 +1,75 @@
+# Rocky play reminder
+#
+# Sends a notification to your phone when Rocky is bored, with a
+# "Play with Rocky" button right in the notification.
+#   - bored:      reminds you every 3 hours
+#   - very bored: reminds you every 1.5 hours
+#   - only between 08:00 and 20:30 (Rocky's daytime), never at night
+#   - pressing "Play with Rocky" in the notification starts a game and clears it
+#
+# HOW TO ADD IT
+#   1. Settings → Automations & scenes → Create automation → Create new automation
+#   2. ⋮ (top right) → Edit in YAML → replace everything with this file → Save
+#   3. Change BOTH lines that say notify.mobile_app_your_phone to your phone's
+#      notify action (the same one you used in the feeding reminder).
+#
+# Needs the Rocky app running (it sends the `rocky_boredom` event every 5 min).
+
+alias: Rocky - play reminder
+description: Notify me when Rocky is bored, with a Play button in the notification.
+mode: queued
+triggers:
+  - trigger: event
+    event_type: rocky_boredom
+    id: boredom
+  - trigger: event
+    event_type: mobile_app_notification_action
+    event_data:
+      action: PLAY_WITH_ROCKY
+    id: play
+conditions:
+  - condition: template
+    value_template: >
+      {% if trigger.id == 'play' %}
+        true
+      {% else %}
+        {% set status = trigger.event.data.status %}
+        {% set gap = 1.5 if status == 'very bored' else 3 %}
+        {{ status in ['bored', 'very bored']
+           and today_at('08:00') <= now() < today_at('20:30')
+           and (this.attributes.last_triggered is none
+                or now() - this.attributes.last_triggered > timedelta(hours=gap)) }}
+      {% endif %}
+actions:
+  - choose:
+      # Play button pressed in the notification
+      - conditions:
+          - condition: trigger
+            id: play
+        sequence:
+          - action: input_button.press
+            target:
+              entity_id: input_button.play_with_rocky
+          - action: notify.mobile_app_your_phone
+            data:
+              message: clear_notification
+              data:
+                tag: rocky_boredom
+    # Otherwise: Rocky is bored, remind me
+    default:
+      - action: notify.mobile_app_your_phone
+        data:
+          title: >
+            {{ 'Rocky is VERY bored! 🥱' if trigger.event.data.status == 'very bored'
+               else 'Rocky is bored 🎮' }}
+          message: >
+            {{ 'So bored! I count all things twice! Play with me, please!'
+               if trigger.event.data.status == 'very bored'
+               else 'Nothing to do. Play with me, question?' }}
+            (last played {{ trigger.event.data.hours_awake_since_played }} awake hours ago)
+          data:
+            tag: rocky_boredom         # replaces the previous reminder instead of stacking
+            group: rocky
+            actions:
+              - action: PLAY_WITH_ROCKY
+                title: Play with Rocky

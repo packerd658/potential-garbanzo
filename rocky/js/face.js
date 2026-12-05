@@ -26,6 +26,7 @@ const MOODS = {
   sad:       { w: 84, h: 90,  rx: 99, lidT: 0.32, ang: -20, lidB: 0,    mw: 46, mc: -14, mo: 0,   bounce: 1, color: "#cfe0ff" },
   alarm:     { w: 74, h: 112, rx: 99, lidT: 0.2,  ang: 24,  lidB: 0,    mw: 40, mc: -4,  mo: 0.6, bounce: 2, color: "#ff8a78", shake: 3 },
   sleepy:    { w: 88, h: 98,  rx: 99, lidT: 0.86, ang: 0,   lidB: 0,    mw: 28, mc: 0,   mo: 0,   bounce: 1, color: "#9aa6c4" },
+  bored:     { w: 88, h: 96,  rx: 99, lidT: 0.48, ang: 0,   lidB: 0,    mw: 40, mc: -2,  mo: 0,   bounce: 0.5, color: "#d6d0ff", lookX: 16, lookY: 4 },
   hungry:    { w: 86, h: 92,  rx: 99, lidT: 0.36, ang: -10, lidB: 0,    mw: 26, mc: -3,  mo: 0.3, bounce: 1, color: "#ffd9a8", lookY: 6 },
   listening: { w: 92, h: 106, rx: 99, lidT: 0,    ang: 0,   lidB: 0,    mw: 18, mc: 0,   mo: 0.5, bounce: 1, color: "#b8fff0", lookY: -8 },
 };
@@ -94,7 +95,7 @@ export class Face {
       this.nextGlance = now + 1200 + Math.random() * 3200;
     }
     const ly = (target.lookY || 0) + this.lookTarget.y;
-    this.look.x = lerp(this.look.x, this.lookTarget.x, 0.22);
+    this.look.x = lerp(this.look.x, (target.lookX || 0) + this.lookTarget.x, 0.22);
     this.look.y = lerp(this.look.y, ly, 0.22);
 
     // blinking (not while asleep)

@@ -14,6 +14,7 @@
 :root[data-mood="sleepy"]    { --glow: #4a5470; }
 :root[data-mood="listening"] { --glow: #5ff0d0; }
 :root[data-mood="hungry"]    { --glow: #e8a54b; }
+:root[data-mood="bored"]     { --glow: #9a8fd0; }
 
 [hidden] { display: none !important; }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
@@ -172,7 +173,7 @@ dialog select {
 .face-svg .lid { fill: #000; }
 .face-svg .eye { filter: drop-shadow(0 0 6px color-mix(in srgb, var(--eye) 45%, transparent)); }
 .hungerRow { display: flex; gap: 10px; align-items: center; margin: 6px 0 10px; }
-#hungerInfo { flex: 1; font-size: 13px; color: var(--muted); line-height: 1.35; }
+#hungerInfo, #boredInfo { flex: 1; font-size: 13px; color: var(--muted); line-height: 1.35; }
 #voiceDiag { margin: -2px 0 10px; font-size: 13px; color: var(--muted); line-height: 1.4; }
 #wakeDiag { margin: 4px 0 10px; font-size: 13px; color: var(--muted); line-height: 1.4; }
 #wakeDiag .meter { height: 8px; border-radius: 4px; background: #110e0c; overflow: hidden; margin-bottom: 6px; }

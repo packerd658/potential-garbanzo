@@ -13,6 +13,7 @@ const MOOD_SHAPE = {
   sleepy: { base: 48, third: 3, speed: 0.7 },
   listening: { base: 60, third: 5, speed: 1 },
   hungry: { base: 52, third: 3, speed: 0.85 },
+  bored: { base: 50, third: 4, speed: 0.8 },
 };
 
 const midiHz = (m) => 440 * Math.pow(2, (m - 69) / 12);
@@ -120,6 +121,36 @@ export class Voice {
       u.onerror = done;
       speechSynthesis.speak(u);
     });
+  }
+
+  // A long bored sigh: a chord sliding down
+  sigh() {
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime, dur = 1.3;
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(0.18, t + 0.12);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    g.connect(this.master);
+    this.master.gain.value = this.s.chordVolume;
+    [62, 65, 69].forEach((n) => {
+      const o = this.ctx.createOscillator(); o.type = "triangle";
+      o.frequency.setValueAtTime(midiHz(n), t);
+      o.frequency.exponentialRampToValueAtTime(midiHz(n - 7), t + dur);
+      o.connect(g); o.start(t); o.stop(t + dur);
+    });
+    this.onNote(55, dur);
+  }
+
+  // Play a little tune: list of [midiRoot, beats]; resolves when finished.
+  async melody(seq, beatMs = 230) {
+    if (!this.ctx) return;
+    this.master.gain.value = this.s.chordVolume;
+    for (const [n, beats = 1] of seq) {
+      const dur = (beatMs * beats) / 1000;
+      if (n) { this._chord([n, n + 4, n + 7], dur * 0.9, 1); this.onNote(n, dur); }
+      await sleep(beatMs * beats);
+    }
   }
 
   // Tummy rumble: a low wobbling growl

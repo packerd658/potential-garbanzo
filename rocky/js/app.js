@@ -7,7 +7,7 @@ import { LINES, pick, rockify, guessMood, Reactions } from "./brain.js";
 import { native, onNative } from "./native.js";
 import { WakeWord } from "./wakeword.js";
 import { playRockyVoice } from "./rockyvoice.js";
-import { Hunger } from "./hunger.js";
+import { Need } from "./needs.js";
 
 // ---------- settings ----------
 const STORE = "rocky.settings";
@@ -168,7 +168,11 @@ function toMinutes(t) {
 // the mood Rocky settles back into when nothing is happening
 function baseMood() {
   if (isNight()) return "sleepy";
-  try { return hunger.isHungry() ? "hungry" : "idle"; } catch { return "idle"; } // before hunger exists
+  try {
+    if (hunger.isNeedy()) return "hungry"; // hunger beats boredom
+    if (boredom.isNeedy()) return "bored";
+  } catch {} // before the needs exist
+  return "idle";
 }
 
 function isNight(d = new Date()) {
@@ -191,16 +195,25 @@ setInterval(() => {
   if (n && !wasNight) say(pick(LINES.night), "sleepy");
   if (!n && wasNight) say(pick(LINES.wake), "happy");
   wasNight = n;
-  if (["idle", "hungry", "sleepy"].includes(body.mood) && body.mood !== baseMood()) body.setMood(baseMood());
+  if (["idle", "hungry", "bored", "sleepy"].includes(body.mood) && body.mood !== baseMood()) body.setMood(baseMood());
 
   // hunger: re-check, and nag while hungry (never at night)
   hunger.tick();
-  if (hunger.isHungry() && !n && awake) {
+  boredom.tick();
+  if (hunger.isNeedy() && !n && awake) {
     const every = (hunger.status === "starving" ? 20 : 35) * 60000;
     if (Date.now() - lastHungerNag > every) {
       lastHungerNag = Date.now();
       voice.growl();
       setTimeout(() => say(pick(LINES[hunger.status]), "hungry"), 1300);
+    }
+  } else if (boredom.isNeedy() && !n && awake) {
+    // boredom: play with a button in HA (only nags when he isn't hungry)
+    const every = (boredom.status === "very bored" ? 25 : 45) * 60000;
+    if (Date.now() - lastBoredNag > every) {
+      lastBoredNag = Date.now();
+      voice.sigh();
+      setTimeout(() => say(pick(boredom.status === "very bored" ? LINES.veryBored : LINES.bored), "bored"), 1200);
     }
   }
 
@@ -215,8 +228,8 @@ setInterval(() => {
 
 // ---------- hunger (fed with a button in Home Assistant) ----------
 let lastHungerNag = Date.now();
-const hunger = new Hunger({
-  ha, settings: S,
+const hunger = new Need({
+  type: "hunger", ha, settings: S,
   isNightAt: (d) => isNight(d),
   onChange(status) {
     if (status === "full") return setMood(baseMood());
@@ -225,8 +238,59 @@ const hunger = new Hunger({
     if (status === "peckish") say(pick(LINES.peckish), "curious");
     else { voice.growl(); setTimeout(() => say(pick(LINES[status]), "hungry"), 1300); }
   },
-  onFed(was) { eat(was); },
+  onSatisfied(was) { eat(was); },
 });
+
+// ---------- boredom (played with using a button in Home Assistant) ----------
+let lastBoredNag = Date.now();
+const boredom = new Need({
+  type: "boredom", ha, settings: S,
+  isNightAt: (d) => isNight(d),
+  onChange(status) {
+    if (status === "happy") return setMood(baseMood());
+    if (isNight() || hunger.isNeedy()) return; // hunger talks first
+    lastBoredNag = Date.now();
+    if (status === "restless") say(pick(LINES.restless), "curious");
+    else { voice.sigh(); setTimeout(() => say(pick(status === "very bored" ? LINES.veryBored : LINES.bored), "bored"), 1200); }
+  },
+  onSatisfied(was) { play(was); },
+});
+
+// a random little game when you press Play
+const sleepMs = (ms) => new Promise((r) => setTimeout(r, ms));
+const GAMES = [
+  async function song() {
+    await say("Game time! I sing chord song for you!", "excited");
+    setMood("excited");
+    await voice.melody([[60], [64], [67], [72, 2], [69], [67], [64], [65], [67, 3], [0], [72], [76], [79, 2], [84, 3]], 210);
+  },
+  async function dance() {
+    await say("Dance time! Watch my moves!", "excited");
+    setMood("excited", 6);
+    body.wave(5);
+    for (let i = 0; i < 4; i++) { voice.chirp(i % 2 ? "poke" : "happy"); body.poke(); await sleepMs(650); }
+  },
+  async function counting() {
+    await say("I teach you Eridian. I count to five. Listen!", "curious");
+    const nums = [[55, 2], [0], [59, 2], [0], [62, 2], [0], [66, 2], [0], [71, 3]];
+    await voice.melody(nums, 260);
+    await say("Now you speak Eridian. Good student!", "happy");
+  },
+  async function guess() {
+    await say("Guess game! I think of number. Is seven. Ha! You win!", "excited");
+    await voice.melody([[67], [71], [74], [79, 2]], 180);
+  },
+];
+async function play(wasStatus) {
+  wakeFromSaver();
+  wakeQuietly();
+  noteActivity();
+  if (wasStatus === "happy") await say(pick(LINES.playAgain), "excited");
+  else voice.chirp("happy");
+  try { await pick(GAMES)(); } catch {}
+  await say(pick(LINES.playDone), "happy");
+  body.wave(2);
+}
 
 // munch munch
 function eat(wasStatus) {
@@ -272,7 +336,8 @@ function drawSaver() {
   $("sWeather").textContent = weather
     ? `${WEATHER_ICON[weather.state] || ""} ${Math.round(weather.temp)}${weather.unit}  ${weather.state.replace(/-/g, " ").replace("partlycloudy", "partly cloudy")}`
     : "";
-  if (hunger.isHungry()) $("sWeather").textContent += `${weather ? "   ·   " : ""}${S.name} is hungry`;
+  const needs = [hunger.isNeedy() && "hungry", boredom.isNeedy() && "bored"].filter(Boolean);
+  if (needs.length) $("sWeather").textContent += `${weather ? "   ·   " : ""}${S.name} is ${needs.join(" and ")}`;
 }
 function driftSaver() {
   const box = $("saverBox");
@@ -342,7 +407,8 @@ function poke() {
   setTimeout(() => pokeCount--, 8000);
   if (ha.connected) ha.fireEvent("rocky_poked", { count: pokeCount }).catch(() => {});
   if (pokeCount >= 5) say(pick(LINES.pokeMany), "excited");
-  else if (hunger.isHungry() && Math.random() < 0.6) { voice.growl(); say(pick(LINES.hungry), "hungry"); }
+  else if (hunger.isNeedy() && Math.random() < 0.6) { voice.growl(); say(pick(LINES.hungry), "hungry"); }
+  else if (boredom.isNeedy() && Math.random() < 0.5) say(pick(LINES.pokeBored), "curious");
   else if (Math.random() < 0.45) say(pick(LINES.poke), "happy");
   else { setMood("happy", 2); body.wave(1.5); }
 }
@@ -542,7 +608,7 @@ onNative("mic", (ev) => {
 
 ha.on("status", (s) => {
   setStatus(s);
-  if (s === "connected") { findSatellite(); findTtsEngine(); hunger.connect(); }
+  if (s === "connected") { findSatellite(); findTtsEngine(); hunger.connect().then(() => boredom.connect()); }
   if (s === "connected" && native?.setHaBase) native.setHaBase(ha.baseUrl);
   if (ears) {
     if (s === "connected") { ears._finishRun(); ears.running ? ears._next() : ears.start(); }
@@ -567,7 +633,7 @@ ha.subscribe("rocky_say", (ev) => {
 ha.subscribe("rocky_mood", (ev) => setMood(ev.data?.mood || "idle", ev.data?.seconds || 6));
 
 ha.subscribe("state_changed", (ev) => {
-  if (hunger.onStateChanged(ev)) return;
+  if (hunger.onStateChanged(ev) || boredom.onStateChanged(ev)) return;
   if (ev.data?.entity_id === S.weatherEntity && ev.data.new_state) {
     const w = ev.data.new_state;
     weather = { at: Date.now(), state: w.state, temp: w.attributes?.temperature, unit: w.attributes?.temperature_unit || "" };
@@ -641,6 +707,7 @@ function openSettings() {
   $("sVoice").value = S.voice || "rocky";
   $("sSaver").value = String(S.screensaverMinutes ?? 5);
   $("hungerInfo").textContent = "Hunger: " + hunger.describe();
+  $("boredInfo").textContent = "Boredom: " + boredom.describe();
   const hhmm = (t) => { const m = toMinutes(t); return m == null ? "" : String(Math.floor(m / 60)).padStart(2, "0") + ":" + String(m % 60).padStart(2, "0"); };
   $("sNightStart").value = hhmm(S.sleep?.start);
   $("sNightEnd").value = hhmm(S.sleep?.end);
@@ -699,8 +766,13 @@ $("sConn").addEventListener("click", async () => {
 });
 $("sTest").addEventListener("click", () => { voice.unlock(); voice.say("Test test. I am " + S.name + ". Sound good, question?", "happy"); });
 $("sClose").addEventListener("click", () => panel.close());
+$("sPlay").addEventListener("click", () => {
+  boredom.pressFromApp()
+    .then(() => { $("boredInfo").textContent = "Playing! (pressed " + boredom.entity + ")"; })
+    .catch((e) => { $("boredInfo").textContent = "Couldn't press " + boredom.entity + ": " + e.message; });
+});
 $("sFeed").addEventListener("click", () => {
-  hunger.feedFromApp()
+  hunger.pressFromApp()
     .then(() => { $("hungerInfo").textContent = "Fed! (pressed " + hunger.entity + ")"; })
     .catch((e) => { $("hungerInfo").textContent = "Couldn't press " + hunger.entity + ": " + e.message; });
 });

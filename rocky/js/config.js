@@ -60,6 +60,15 @@ export default {
   hungryAfterHours: 10,
   starvingAfterHours: 14,
 
+  // Boredom: Rocky gets bored and you play with him with a button in HA
+  // (input_button.play_with_rocky, created automatically).
+  boredom: true,
+  playEntity: "input_button.play_with_rocky",
+  createPlayButton: true,
+  restlessAfterHours: 2,  // awake hours since the last play
+  boredAfterHours: 4,
+  veryBoredAfterHours: 6,
+
   weatherEntity: "weather.home", // used for the double-tap report
 
   // Optional HA scripts run when a mood starts (e.g. the ESPHome wiggle base).
