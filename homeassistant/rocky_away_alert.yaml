@@ -1,0 +1,55 @@
+# Rocky runaway alerts
+#
+# Warns you when Rocky is about to leave (about 1.5 awake hours before), tells
+# you when he has gone, and tells you when he comes back.
+# Rocky leaves if he stays starving or very bored too long. To get him back,
+# press BOTH Feed Rocky and Play with Rocky (that leaves food and a toy out).
+# Or turn on input_boolean.rocky_is_home for an instant recall.
+#
+# HOW TO ADD IT
+#   1. Settings → Automations & scenes → Create automation → Create new automation
+#   2. ⋮ (top right) → Edit in YAML → replace everything with this file → Save
+#   3. Change notify.mobile_app_your_phone to your phone's notify action.
+
+alias: Rocky - runaway alerts
+description: Tell me when Rocky is about to leave, has left, or came back.
+mode: queued
+triggers:
+  - trigger: event
+    event_type: rocky_leaving_soon
+    id: soon
+  - trigger: event
+    event_type: rocky_left
+    id: left
+  - trigger: event
+    event_type: rocky_returned
+    id: back
+actions:
+  - action: notify.mobile_app_your_phone
+    data:
+      title: >
+        {{ {'soon': 'Rocky is about to leave! ⚠️',
+            'left': 'Rocky has gone away 💔',
+            'back': 'Rocky came back! 🏠'}[trigger.id] }}
+      message: >
+        {% if trigger.id == 'soon' %}
+          {{ 'He is starving' if trigger.event.data.reason == 'hunger' else 'He is very bored' }}.
+          "If nobody feed me or play, I go find better friend. I am serious, very."
+        {% elif trigger.id == 'left' %}
+          "Nobody feed me. Nobody play. I go find better friend. — R"
+          Press Feed Rocky AND Play with Rocky to leave food and a toy out.
+        {% else %}
+          "Hmph. I smell food. I hear game. Okay... I come back."
+        {% endif %}
+      data:
+        tag: rocky_away                # each alert replaces the previous one
+        group: rocky
+        actions: >
+          {% if trigger.id == 'back' %}[]
+          {% elif trigger.id == 'soon' %}
+          [{"action": "FEED_ROCKY", "title": "Feed Rocky"}, {"action": "PLAY_WITH_ROCKY", "title": "Play with Rocky"}]
+          {% else %}
+          [{"action": "FEED_ROCKY", "title": "Leave food"}, {"action": "PLAY_WITH_ROCKY", "title": "Leave a toy"}]
+          {% endif %}
+# The FEED_ROCKY / PLAY_WITH_ROCKY buttons are handled by the feeding and play
+# reminder automations (rocky_feed_reminder.yaml, rocky_play_reminder.yaml).

@@ -154,6 +154,29 @@ Rocky gets bored too. You play with him with a **Play with Rocky** button in the
 Change the times with `restlessAfterHours`, `boredAfterHours` and `veryBoredAfterHours` in
 `rocky/js/config.js`, or set `boredom: false` to turn it off.
 
+## If you neglect him, he leaves
+
+- **When he leaves:** if Rocky stays **starving for about 6 more awake hours**, or **very bored for
+  about 10**, he gives up.
+  - About 1.5 hours before, he warns you ("If nobody feed me or play, I go find better friend.").
+  - Then he says goodbye and walks off the screen.
+- **While he's gone:**
+  - The screen shows his note and two empty slots, a 🍎 and a 🎮.
+  - He doesn't nag or react, but smoke and leak alarms still sound.
+  - The wake word and voice commands keep working.
+- **Getting him back:** press **Feed Rocky** (leaves food out) **and** **Play with Rocky** (leaves a
+  toy out) in HA. About 20 seconds later he walks back in, grumpy at first and then happy.
+- **In HA:**
+  - `input_boolean.rocky_is_home` (created automatically) shows whether he's home.
+  - Turning it on is an instant recall; turning it off sends him away, which is handy for testing.
+  - Rocky fires the `rocky_leaving_soon`, `rocky_left` and `rocky_returned` events.
+  - [`homeassistant/rocky_away_alert.yaml`](homeassistant/rocky_away_alert.yaml) is a paste-in
+    automation that notifies your phone.
+  - The meter card shows a "gone away" banner.
+- **Settings:** `canLeave`, `leaveAfterStarvingHours`, `leaveAfterVeryBoredHours` and
+  `returnDelaySeconds` in `rocky/js/config.js`. Set `canLeave: false` if you'd rather he never
+  leaves.
+
 ## Android app
 
 `android/` is a small Kotlin app that bundles the web app and adds native features:

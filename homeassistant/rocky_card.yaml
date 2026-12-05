@@ -7,12 +7,28 @@
 # Uses the helpers Rocky creates by himself when the app connects:
 #   input_number.rocky_hunger, input_number.rocky_boredom  (0–100 %, updated by Rocky)
 #   input_button.feed_rocky, input_button.play_with_rocky
+#   input_boolean.rocky_is_home  (off while he has run away)
 
 type: vertical-stack
 cards:
   - type: heading
     heading: Rocky
     icon: mdi:robot-happy-outline
+
+  # Only shown while Rocky has run away
+  - type: conditional
+    conditions:
+      - condition: state
+        entity: input_boolean.rocky_is_home
+        state: "off"
+    card:
+      type: markdown
+      content: |
+        ## 💔 Rocky has gone away
+        *"Nobody feed me. Nobody play. I go find better friend. — R"*
+
+        Press **Feed Rocky** *and* **Play with Rocky** below to leave food and a toy out.
+        He might come back.
 
   - type: horizontal-stack
     cards:

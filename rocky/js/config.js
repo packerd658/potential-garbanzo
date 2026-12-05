@@ -72,6 +72,14 @@ export default {
   // to date for dashboard meters (created automatically).
   createMeters: true,
 
+  // Neglect: if he stays starving or very bored for too long (awake hours
+  // only), Rocky packs up and leaves. Leave food AND a toy out (press Feed
+  // and Play in HA) to get him back. input_boolean.rocky_is_home shows it.
+  canLeave: true,
+  leaveAfterStarvingHours: 6,   // awake hours spent starving before he leaves
+  leaveAfterVeryBoredHours: 10, // awake hours spent very bored before he leaves
+  returnDelaySeconds: 20,       // after food and a toy are out
+
   weatherEntity: "weather.home", // used for the double-tap report
 
   // Optional HA scripts run when a mood starts (e.g. the ESPHome wiggle base).

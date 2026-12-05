@@ -200,7 +200,10 @@ setInterval(() => {
   // hunger: re-check, and nag while hungry (never at night)
   hunger.tick();
   boredom.tick();
-  if (hunger.isNeedy() && !n && awake) {
+  checkNeglect(n);
+  if (away) {
+    // nobody home: no nagging
+  } else if (hunger.isNeedy() && !n && awake) {
     const every = (hunger.status === "starving" ? 20 : 35) * 60000;
     if (Date.now() - lastHungerNag > every) {
       lastHungerNag = Date.now();
@@ -219,7 +222,7 @@ setInterval(() => {
 
   // idle behaviour every so often
   const quiet = (Date.now() - lastActivity) / 1000;
-  if (!n && awake && !saverActive && quiet > 90 && Math.random() < 0.25) {
+  if (!n && awake && !away && !saverActive && quiet > 90 && Math.random() < 0.25) {
     lastActivity = Date.now();
     if (S.idleChatter && Math.random() < 0.5) say(pick(LINES.idle), pick(["idle", "curious", "happy"]), { idle: true });
     else { body.wave(2); voice.chirp("curious"); }
@@ -238,7 +241,7 @@ const hunger = new Need({
     if (status === "peckish") say(pick(LINES.peckish), "curious");
     else { voice.growl(); setTimeout(() => say(pick(LINES[status]), "hungry"), 1300); }
   },
-  onSatisfied(was) { eat(was); },
+  onSatisfied(was) { if (away) placeForAway("food"); else eat(was); },
 });
 
 // ---------- boredom (played with using a button in Home Assistant) ----------
@@ -253,7 +256,7 @@ const boredom = new Need({
     if (status === "restless") say(pick(LINES.restless), "curious");
     else { voice.sigh(); setTimeout(() => say(pick(status === "very bored" ? LINES.veryBored : LINES.bored), "bored"), 1200); }
   },
-  onSatisfied(was) { play(was); },
+  onSatisfied(was) { if (away) placeForAway("toy"); else play(was); },
 });
 
 // a random little game when you press Play
@@ -291,6 +294,126 @@ async function play(wasStatus) {
   await say(pick(LINES.playDone), "happy");
   body.wave(2);
 }
+
+// ---------- running away (neglect) ----------
+const HOME_ENTITY = "input_boolean.rocky_is_home";
+let away = false, awayItems = { food: false, toy: false }, warnedLeave = false, returnTimer = null;
+try {
+  const a = JSON.parse(localStorage.getItem("rocky.away") || "null");
+  if (a) { away = !!a.away; awayItems = a.items || awayItems; warnedLeave = !!a.warned; }
+} catch {}
+const saveAway = () => { try { localStorage.setItem("rocky.away", JSON.stringify({ away, items: awayItems, warned: warnedLeave })); } catch {} };
+
+// hours past "starving" / "very bored" (awake time only)
+function neglectHours() {
+  return {
+    hunger: hunger.enabled ? hunger.awakeHoursSince() - (S.starvingAfterHours || 14) : -1,
+    boredom: boredom.enabled ? boredom.awakeHoursSince() - (S.veryBoredAfterHours || 6) : -1,
+  };
+}
+function checkNeglect(night) {
+  if (!S.canLeave || away || night || !hunger.last || !boredom.last) return;
+  const n = neglectHours();
+  const lh = S.leaveAfterStarvingHours ?? 6, lb = S.leaveAfterVeryBoredHours ?? 10;
+  if (n.hunger >= lh || n.boredom >= lb) return leave();
+  const soon = n.hunger >= lh - 1.5 || n.boredom >= lb - 1.5;
+  if (soon && !warnedLeave) {
+    warnedLeave = true; saveAway();
+    if (ha.connected) ha.fireEvent("rocky_leaving_soon", { reason: n.hunger >= lh - 1.5 ? "hunger" : "boredom" }).catch(() => {});
+    say(pick(LINES.warnLeave), "sad");
+  }
+  if (!soon && warnedLeave) { warnedLeave = false; saveAway(); }
+}
+
+async function setHomeEntity(on) {
+  if (!ha.connected) return;
+  try { await ha.callService("input_boolean", on ? "turn_on" : "turn_off", { entity_id: HOME_ENTITY }); } catch {}
+}
+// on connect: make sure the "Rocky is home" switch exists and matches
+async function syncHome() {
+  let st;
+  try { st = (await ha.getStates()).find((s) => s.entity_id === HOME_ENTITY); } catch {}
+  if (!st && S.canLeave !== false) {
+    try { await ha.send({ type: "input_boolean/create", name: "Rocky is home", icon: "mdi:home-heart" }); } catch {}
+  }
+  setHomeEntity(!away);
+  updateAwayScene();
+}
+
+async function leave() {
+  if (away) return;
+  away = true; awayItems = { food: false, toy: false }; warnedLeave = false; saveAway();
+  const reason = neglectHours().hunger >= (S.leaveAfterStarvingHours ?? 6) ? "hunger" : "boredom";
+  if (ha.connected) ha.fireEvent("rocky_left", { reason }).catch(() => {});
+  setHomeEntity(false);
+  wakeFromSaver(); wakeQuietly();
+  await say(pick(LINES.leaving), "sad");
+  // walk off the screen with little footsteps
+  const stage = $("stage");
+  stage.classList.add("leaving");
+  voice.melody([[50], [0], [52], [0], [50], [0], [52], [0], [48, 2]], 260);
+  await sleepMs(3600);
+  stage.classList.add("gone");
+  updateAwayScene();
+}
+
+function placeForAway(kind) {
+  if (!away) return;
+  awayItems[kind] = true; saveAway();
+  voice.chirp(kind === "food" ? "eat" : "happy");
+  updateAwayScene();
+  if (awayItems.food && awayItems.toy && !returnTimer) {
+    $("awayStatus").textContent = "Something is coming…";
+    returnTimer = setTimeout(comeBack, (S.returnDelaySeconds ?? 20) * 1000);
+  }
+}
+
+async function comeBack() {
+  clearTimeout(returnTimer); returnTimer = null;
+  if (!away) return;
+  away = false; awayItems = { food: false, toy: false }; warnedLeave = false; saveAway();
+  if (ha.connected) ha.fireEvent("rocky_returned", {}).catch(() => {});
+  setHomeEntity(true);
+  // you left food and a toy: count it as fed and played with
+  if (hunger.isNeedy() || hunger.status === "peckish") hunger._set(Date.now());
+  if (boredom.isNeedy() || boredom.status === "restless") boredom._set(Date.now());
+  hunger.tick(true); boredom.tick(true);
+  updateAwayScene();
+  const stage = $("stage");
+  stage.classList.remove("gone");
+  stage.classList.add("arriving");
+  voice.melody([[48], [0], [50], [0], [48], [0], [52, 2]], 260);
+  await sleepMs(60);
+  stage.classList.remove("leaving");
+  stage.classList.remove("arriving");
+  await sleepMs(3200);
+  wakeFromSaver(); wakeQuietly();
+  await say(pick(LINES.returned), "sad");
+  await say(pick(LINES.returnedHappy), "happy");
+  body.wave(2);
+}
+
+function updateAwayScene() {
+  const scene = $("awayScene");
+  scene.hidden = !away;
+  $("stage").classList.toggle("gone", away);
+  $("awayFood").classList.toggle("placed", !!awayItems.food);
+  $("awayToy").classList.toggle("placed", !!awayItems.toy);
+  if (away && !returnTimer) {
+    $("awayStatus").textContent = awayItems.food && awayItems.toy ? "Something is coming…"
+      : awayItems.food ? "Food is out. Leave a toy too (press Play)."
+      : awayItems.toy ? "A toy is out. Leave some food too (press Feed)."
+      : "Leave food and a toy out (press Feed and Play in Home Assistant) and he might come back.";
+  }
+  if (away && awayItems.food && awayItems.toy && !returnTimer) {
+    returnTimer = setTimeout(comeBack, (S.returnDelaySeconds ?? 20) * 1000);
+  }
+}
+function flashAwayHint() {
+  const s = $("awayStatus");
+  s.classList.remove("pulse"); void s.offsetWidth; s.classList.add("pulse");
+}
+updateAwayScene();
 
 // munch munch
 function eat(wasStatus) {
@@ -336,7 +459,7 @@ function drawSaver() {
   $("sWeather").textContent = weather
     ? `${WEATHER_ICON[weather.state] || ""} ${Math.round(weather.temp)}${weather.unit}  ${weather.state.replace(/-/g, " ").replace("partlycloudy", "partly cloudy")}`
     : "";
-  const needs = [hunger.isNeedy() && "hungry", boredom.isNeedy() && "bored"].filter(Boolean);
+  const needs = away ? ["gone away"] : [hunger.isNeedy() && "hungry", boredom.isNeedy() && "bored"].filter(Boolean);
   if (needs.length) $("sWeather").textContent += `${weather ? "   ·   " : ""}${S.name} is ${needs.join(" and ")}`;
 }
 function driftSaver() {
@@ -401,6 +524,7 @@ stage.addEventListener("pointerleave", release);
 stage.addEventListener("contextmenu", (e) => e.preventDefault());
 
 function poke() {
+  if (away) { flashAwayHint(); return; }
   body.poke();
   voice.chirp("poke");
   pokeCount++;
@@ -608,7 +732,7 @@ onNative("mic", (ev) => {
 
 ha.on("status", (s) => {
   setStatus(s);
-  if (s === "connected") { findSatellite(); findTtsEngine(); hunger.connect().then(() => boredom.connect()); }
+  if (s === "connected") { findSatellite(); findTtsEngine(); hunger.connect().then(() => boredom.connect()).then(syncHome); }
   if (s === "connected" && native?.setHaBase) native.setHaBase(ha.baseUrl);
   if (ears) {
     if (s === "connected") { ears._finishRun(); ears.running ? ears._next() : ears.start(); }
@@ -633,6 +757,13 @@ ha.subscribe("rocky_say", (ev) => {
 ha.subscribe("rocky_mood", (ev) => setMood(ev.data?.mood || "idle", ev.data?.seconds || 6));
 
 ha.subscribe("state_changed", (ev) => {
+  // flipping "Rocky is home" in HA: on = call him back, off = send him away
+  if (ev.data?.entity_id === HOME_ENTITY && ev.data.new_state) {
+    const on = ev.data.new_state.state === "on";
+    if (on && away) comeBack();
+    else if (!on && !away && ev.data.old_state?.state === "on" && S.canLeave !== false) leave();
+    return;
+  }
   if (hunger.onStateChanged(ev) || boredom.onStateChanged(ev)) return;
   if (ev.data?.entity_id === S.weatherEntity && ev.data.new_state) {
     const w = ev.data.new_state;
@@ -642,6 +773,7 @@ ha.subscribe("state_changed", (ev) => {
   const r = reactions.match(ev);
   if (!r) return;
   if (isNight() && r.mood !== "alarm") return; // only alarms wake him at night
+  if (away && r.mood !== "alarm") return;       // he's gone; alarms still sound
   wakeQuietly();
   say(r.text, r.mood);
   if (r.mood === "excited") body.wave(3);
@@ -667,12 +799,13 @@ function wake() {
   requestWakeLock();
   if (awake) return;
   wakeQuietly();
+  if (away) return; // nobody home to say hello
   voice.chirp("wake");
   setTimeout(() => {
     if (demo) say("Hello! I am " + S.name + ". No house brain yet. Open settings, top corner.", "excited");
     else say(ha.connected ? pick(LINES.wake) : "Hello! Looking for house brain…", "happy");
   }, 450);
-  body.wave(2.5);
+  if (!away) body.wave(2.5);
 }
 $("tapToWake").addEventListener("pointerdown", (e) => { e.stopPropagation(); wake(); });
 body.setMood(baseMood());

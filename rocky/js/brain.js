@@ -33,6 +33,11 @@ export const LINES = {
   pokeBored: ["Poke is fun! But game is more fun. Press play, question?", "Ha! More! Or real game, maybe, question?"],
   playAgain: ["More play? Yes yes!", "Again! Again!"],
   playDone: ["Ha ha! Fun, very!", "Good game, friend! I am happy, very.", "You are best play friend.", "Fun fun fun! Thank you!"],
+  // running away
+  warnLeave: ["If nobody feed me or play, I go find better friend. I am serious, very.", "Last chance, friend. I pack my bag soon.", "I think about leaving. Is not joke, friend."],
+  leaving: ["Okay. Nobody care for Rocky. I go now. Goodbye, friend.", "I go find better friend. Goodbye.", "I pack my bag. I go back to Erid. Goodbye, friend."],
+  returned: ["Hmph. I smell food. I hear game. Okay... I come back.", "I am back. You be better friend now, question?", "I come back. But only because food smell good."],
+  returnedHappy: ["Actually... I miss you. Good good.", "Is good to be home, friend."],
   notHungry: ["I am full already, but thank you, friend.", "Is nice, but tummy is full. Maybe later.", "Thank you! I save for later."],
 };
 

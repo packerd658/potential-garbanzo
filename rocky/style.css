@@ -102,6 +102,28 @@ body::after { /* mood tint */
 #note.show { opacity: 1; }
 #subtitle.show, #heard.show { opacity: 1; transform: translateX(-50%); }
 
+/* ---- Rocky walked off (neglect) ---- */
+#stage { transition: transform 3.5s ease-in, filter 2s; }
+#stage.leaving { transform: translateX(120vw); }
+#stage.arriving { transform: translateX(-120vw); transition: none; }
+#stage.gone { visibility: hidden; }
+#awayScene {
+  position: fixed; inset: 0; z-index: 4; display: flex; align-items: center; justify-content: center;
+  padding: 10vh 6vw 16vh; text-align: center; pointer-events: none;
+}
+.awayNote { max-width: 720px; }
+.awayTitle { font-size: clamp(20px, 6vmin, 40px); font-weight: 700; color: var(--text); }
+.awayLetter {
+  margin: 1em auto; padding: .8em 1.2em; max-width: 30em; border-radius: 6px; transform: rotate(-1.5deg);
+  background: #e9dfc8; color: #3b3026; font: italic clamp(14px, 4vmin, 26px)/1.4 Georgia, serif;
+}
+.awayItems { display: flex; gap: 6vw; justify-content: center; font-size: clamp(30px, 11vmin, 80px); }
+.awayItem { opacity: .18; filter: grayscale(1); transition: opacity .6s, filter .6s, transform .6s; }
+.awayItem.placed { opacity: 1; filter: none; transform: scale(1.12); }
+#awayStatus { margin-top: .8em; color: var(--muted); font-size: clamp(13px, 3.6vmin, 22px); }
+#awayStatus.pulse { animation: awayPulse .9s; }
+@keyframes awayPulse { 30% { color: var(--text); transform: scale(1.05); } }
+
 /* ---- screensaver ---- */
 #saver {
   position: fixed; inset: 0; z-index: 8; background: #000;
