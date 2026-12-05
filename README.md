@@ -123,7 +123,9 @@ Rocky gets hungry, and you feed him with a **Feed Rocky** button in the Home Ass
 - **Extras in [`homeassistant/rocky_hunger.yaml`](homeassistant/rocky_hunger.yaml):**
   - a `sensor.rocky_hunger` gauge (from the `rocky_hunger` event)
   - a dashboard card
-  - a phone notification with a **Feed Rocky** action button
+- **Phone reminders:** [`homeassistant/rocky_feed_reminder.yaml`](homeassistant/rocky_feed_reminder.yaml)
+  is a paste-in automation that notifies you when he's hungry (every 2 h, or every hour when
+  starving, daytime only), with a **Feed Rocky** button in the notification
 
 The times can be changed in `rocky/js/config.js`, or set `hunger: false` to turn it off.
 
