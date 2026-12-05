@@ -1,0 +1,87 @@
+# Rocky's hunger in Home Assistant
+#
+# Rocky creates the "Feed Rocky" button helper (input_button.feed_rocky) by
+# himself the first time he connects. Pressing it feeds him.
+#
+# Everything below is OPTIONAL extras. Add them to configuration.yaml (or a
+# package) and restart HA / reload template entities.
+
+# 1) A hunger sensor (0–100 %) with the status as an attribute.
+#    Rocky fires a `rocky_hunger` event every 5 minutes and whenever it changes.
+template:
+  - trigger:
+      - trigger: event
+        event_type: rocky_hunger
+    sensor:
+      - name: Rocky hunger
+        unique_id: rocky_hunger
+        unit_of_measurement: "%"
+        icon: >
+          {{ 'mdi:food-apple' if trigger.event.data.status in ['full', 'peckish'] else 'mdi:food-off' }}
+        state: "{{ trigger.event.data.percent }}"
+        attributes:
+          status: "{{ trigger.event.data.status }}"        # full / peckish / hungry / starving
+          last_fed: "{{ trigger.event.data.last_fed }}"
+          hours_awake_since_fed: "{{ trigger.event.data.hours_awake_since_fed }}"
+
+# 2) Optional: get a phone notification when Rocky is hungry.
+#    Change notify.mobile_app_your_phone to your own phone's notify service.
+automation:
+  - alias: "Rocky - hungry notification"
+    triggers:
+      - trigger: event
+        event_type: rocky_hunger
+        event_data:
+          status: hungry
+      - trigger: event
+        event_type: rocky_hunger
+        event_data:
+          status: starving
+    conditions:
+      # only once per hour
+      - condition: template
+        value_template: >
+          {{ this.attributes.last_triggered is none or
+             (now() - this.attributes.last_triggered).total_seconds() > 3600 }}
+    actions:
+      - action: notify.mobile_app_your_phone
+        data:
+          title: "Rocky is hungry 🍎"
+          message: "Tummy empty. Feed me, question?"
+          data:
+            actions:
+              - action: FEED_ROCKY
+                title: "Feed Rocky"
+
+  # Lets you feed him straight from the notification's button
+  - alias: "Rocky - feed from notification"
+    triggers:
+      - trigger: event
+        event_type: mobile_app_notification_action
+        event_data:
+          action: FEED_ROCKY
+    actions:
+      - action: input_button.press
+        target:
+          entity_id: input_button.feed_rocky
+
+# 3) Dashboard card (Edit dashboard → Add card → Manual, paste this):
+#
+# type: vertical-stack
+# cards:
+#   - type: tile
+#     entity: input_button.feed_rocky
+#     name: Feed Rocky
+#     icon: mdi:food-apple
+#     tap_action:
+#       action: perform-action
+#       perform_action: input_button.press
+#       target:
+#         entity_id: input_button.feed_rocky
+#   - type: gauge
+#     entity: sensor.rocky_hunger
+#     name: Rocky hunger
+#     severity:
+#       green: 0
+#       yellow: 43
+#       red: 72

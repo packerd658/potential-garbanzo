@@ -12,6 +12,7 @@ const MOOD_SHAPE = {
   alarm: { base: 66, third: 6, speed: 1.5 },
   sleepy: { base: 48, third: 3, speed: 0.7 },
   listening: { base: 60, third: 5, speed: 1 },
+  hungry: { base: 52, third: 3, speed: 0.85 },
 };
 
 const midiHz = (m) => 440 * Math.pow(2, (m - 69) / 12);
@@ -121,6 +122,30 @@ export class Voice {
     });
   }
 
+  // Tummy rumble: a low wobbling growl
+  growl() {
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime, dur = 1.4;
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(0.35, t + 0.15);
+    g.gain.linearRampToValueAtTime(0.2, t + 0.7);
+    g.gain.linearRampToValueAtTime(0.0001, t + dur);
+    const lp = this.ctx.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 260;
+    g.connect(lp).connect(this.master);
+    this.master.gain.value = this.s.chordVolume;
+    [46, 55].forEach((hz, i) => {
+      const o = this.ctx.createOscillator(); o.type = "sawtooth";
+      o.frequency.setValueAtTime(hz, t);
+      o.frequency.linearRampToValueAtTime(hz * 0.8, t + dur);
+      const lfo = this.ctx.createOscillator(); lfo.frequency.value = 7 + i * 3;
+      const amt = this.ctx.createGain(); amt.gain.value = hz * 0.25;
+      lfo.connect(amt).connect(o.frequency);
+      o.connect(g); o.start(t); o.stop(t + dur); lfo.start(t); lfo.stop(t + dur);
+    });
+    this.onNote(40, dur);
+  }
+
   // Short non-verbal noises
   chirp(kind = "happy") {
     if (!this.ctx) return;
@@ -131,6 +156,8 @@ export class Voice {
       sad: [[62, 65, 69], [57, 60, 64]],
       wake: [[55, 59, 62], [60, 64, 67], [67, 71, 74]],
       listen: [[72, 77, 79]],
+      eat: [[67, 71, 74], [64, 67, 71], [69, 72, 76], [64, 67, 71], [71, 74, 79], [67, 71, 74]],
+      full: [[60, 64, 67], [64, 67, 72], [67, 72, 76], [72, 76, 79]],
     };
     const seq = seqs[kind] || seqs.happy;
     this.master.gain.value = this.s.chordVolume;

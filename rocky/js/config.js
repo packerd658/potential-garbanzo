@@ -51,6 +51,15 @@ export default {
   // date, weather and small blinking eyes (protects the OLED screen). 0 = off.
   screensaverMinutes: 5,
 
+  // Hunger: Rocky gets hungry and you feed him with a button in Home Assistant.
+  // The button helper is created automatically if it doesn't exist.
+  hunger: true,
+  feedEntity: "input_button.feed_rocky",
+  createFeedButton: true,
+  peckishAfterHours: 6,   // awake hours since the last meal (night mode doesn't count)
+  hungryAfterHours: 10,
+  starvingAfterHours: 14,
+
   weatherEntity: "weather.home", // used for the double-tap report
 
   // Optional HA scripts run when a mood starts (e.g. the ESPHome wiggle base).

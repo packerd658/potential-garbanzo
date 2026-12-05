@@ -21,6 +21,12 @@ export const LINES = {
   connected: ["Connected to house brain. Good good.", "House brain online. I see everything now."],
   disconnected: ["I lost house brain! Not good."],
   done: ["Done!", "Is done, friend.", "Okay. Done, yes."],
+  // hunger
+  peckish: ["Tummy make small noise. Snack soon, question?", "I think about food a little.", "Is time for snack, maybe, question?"],
+  hungry: ["I am hungry, friend. Feed me, question?", "Hungry hungry. Press feed button, please!", "Tummy empty. Very sad, very.", "Food, friend? I need food for science.", "I am so hungry I could eat rock. Wait. No."],
+  starving: ["Very very hungry! Feed Rocky now, please!", "No food long time. I am weak, friend.", "Feed button! Press feed button! Please!"],
+  fed: ["Food! Thank you, friend! Yum yum yum.", "Mmm! Good good food! I am happy, very.", "Crunch crunch. Delicious! Thank you!", "Tummy full now. You are good friend."],
+  notHungry: ["I am full already, but thank you, friend.", "Is nice, but tummy is full. Maybe later.", "Thank you! I save for later."],
 };
 
 const MOOD_WORDS = [

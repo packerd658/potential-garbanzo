@@ -104,6 +104,29 @@ For real conversation (jokes, opinions, follow-up questions), use an LLM convers
 with [`homeassistant/rocky_prompt.md`](homeassistant/rocky_prompt.md) and untick the
 rewrite option.
 
+## Feeding Rocky
+
+Rocky gets hungry, and you feed him with a **Feed Rocky** button in the Home Assistant app.
+
+- **The button:** the first time he connects, Rocky creates the button helper
+  `input_button.feed_rocky` himself. Add it to a dashboard (it's also under Settings → Devices &
+  services → Helpers). HA remembers when it was last pressed, so his hunger survives restarts.
+- **How hunger builds:** only while he's awake (night mode pauses it).
+  - about 6 h after a meal: **peckish**, an occasional mention
+  - about 10 h: **hungry**, with droopy eyes, an orange glow, tummy rumbles, and a request for
+    food every 35 min
+  - about 14 h: **starving**, asking every 20 min
+- **Feeding:** press the button and he chomps, celebrates and goes back to normal. If he's already
+  full, he says thanks anyway.
+- **In Rocky's Settings:** a status line ("hungry (79%) · last fed 11 h ago") and a **Feed now**
+  button.
+- **Extras in [`homeassistant/rocky_hunger.yaml`](homeassistant/rocky_hunger.yaml):**
+  - a `sensor.rocky_hunger` gauge (from the `rocky_hunger` event)
+  - a dashboard card
+  - a phone notification with a **Feed Rocky** action button
+
+The times can be changed in `rocky/js/config.js`, or set `hunger: false` to turn it off.
+
 ## Android app
 
 `android/` is a small Kotlin app that bundles the web app and adds native features:

@@ -7,6 +7,7 @@ import { LINES, pick, rockify, guessMood, Reactions } from "./brain.js";
 import { native, onNative } from "./native.js";
 import { WakeWord } from "./wakeword.js";
 import { playRockyVoice } from "./rockyvoice.js";
+import { Hunger } from "./hunger.js";
 
 // ---------- settings ----------
 const STORE = "rocky.settings";
@@ -48,7 +49,7 @@ function setMood(m, holdSec = 0) {
   body.setMood(m);
   const script = S.moodScripts?.[m];
   if (script && ha.connected) ha.callService("script", "turn_on", { entity_id: script }).catch(() => {});
-  if (holdSec) moodTimer = setTimeout(() => body.setMood(isNight() ? "sleepy" : "idle"), holdSec * 1000);
+  if (holdSec) moodTimer = setTimeout(() => body.setMood(baseMood()), holdSec * 1000);
 }
 
 const subtitle = $("subtitle");
@@ -164,8 +165,13 @@ function toMinutes(t) {
   const m = String(t).match(/^(\d{1,2})(?::(\d{2}))?$/);
   return m ? Number(m[1]) * 60 + Number(m[2] || 0) : null;
 }
-function isNight() {
-  const d = new Date();
+// the mood Rocky settles back into when nothing is happening
+function baseMood() {
+  if (isNight()) return "sleepy";
+  try { return hunger.isHungry() ? "hungry" : "idle"; } catch { return "idle"; } // before hunger exists
+}
+
+function isNight(d = new Date()) {
   const now = d.getHours() * 60 + d.getMinutes();
   const start = toMinutes(S.sleep?.start), end = toMinutes(S.sleep?.end);
   if (start == null || end == null || start === end) return false;
@@ -185,7 +191,18 @@ setInterval(() => {
   if (n && !wasNight) say(pick(LINES.night), "sleepy");
   if (!n && wasNight) say(pick(LINES.wake), "happy");
   wasNight = n;
-  if (body.mood === "idle" && n) body.setMood("sleepy");
+  if (["idle", "hungry", "sleepy"].includes(body.mood) && body.mood !== baseMood()) body.setMood(baseMood());
+
+  // hunger: re-check, and nag while hungry (never at night)
+  hunger.tick();
+  if (hunger.isHungry() && !n && awake) {
+    const every = (hunger.status === "starving" ? 20 : 35) * 60000;
+    if (Date.now() - lastHungerNag > every) {
+      lastHungerNag = Date.now();
+      voice.growl();
+      setTimeout(() => say(pick(LINES[hunger.status]), "hungry"), 1300);
+    }
+  }
 
   // idle behaviour every so often
   const quiet = (Date.now() - lastActivity) / 1000;
@@ -195,6 +212,40 @@ setInterval(() => {
     else { body.wave(2); voice.chirp("curious"); }
   }
 }, 15000);
+
+// ---------- hunger (fed with a button in Home Assistant) ----------
+let lastHungerNag = Date.now();
+const hunger = new Hunger({
+  ha, settings: S,
+  isNightAt: (d) => isNight(d),
+  onChange(status) {
+    if (status === "full") return setMood(baseMood());
+    if (isNight()) return;
+    lastHungerNag = Date.now();
+    if (status === "peckish") say(pick(LINES.peckish), "curious");
+    else { voice.growl(); setTimeout(() => say(pick(LINES[status]), "hungry"), 1300); }
+  },
+  onFed(was) { eat(was); },
+});
+
+// munch munch
+function eat(wasStatus) {
+  wakeFromSaver();
+  wakeQuietly();
+  if (wasStatus === "full") { voice.chirp("happy"); say(pick(LINES.notHungry), "happy"); return; }
+  setMood("excited");
+  voice.chirp("eat");
+  let n = 0;
+  const chomp = setInterval(() => {
+    body.note(64 + (n % 3) * 3, 0.1);
+    if (++n >= 10) clearInterval(chomp);
+  }, 170);
+  setTimeout(() => {
+    say(pick(LINES.fed), "excited");
+    body.wave(2.5);
+    setTimeout(() => voice.chirp("full"), 400);
+  }, 1800);
+}
 
 // ---------- screensaver ----------
 // After a few quiet minutes: a dim clock, date and weather with small blinking
@@ -221,6 +272,7 @@ function drawSaver() {
   $("sWeather").textContent = weather
     ? `${WEATHER_ICON[weather.state] || ""} ${Math.round(weather.temp)}${weather.unit}  ${weather.state.replace(/-/g, " ").replace("partlycloudy", "partly cloudy")}`
     : "";
+  if (hunger.isHungry()) $("sWeather").textContent += `${weather ? "   ·   " : ""}${S.name} is hungry`;
 }
 function driftSaver() {
   const box = $("saverBox");
@@ -290,6 +342,7 @@ function poke() {
   setTimeout(() => pokeCount--, 8000);
   if (ha.connected) ha.fireEvent("rocky_poked", { count: pokeCount }).catch(() => {});
   if (pokeCount >= 5) say(pick(LINES.pokeMany), "excited");
+  else if (hunger.isHungry() && Math.random() < 0.6) { voice.growl(); say(pick(LINES.hungry), "hungry"); }
   else if (Math.random() < 0.45) say(pick(LINES.poke), "happy");
   else { setMood("happy", 2); body.wave(1.5); }
 }
@@ -436,7 +489,7 @@ function onSatelliteState(st) {
     if (["listening", "curious", "idle", "sleepy"].includes(body.mood)) setMood("happy");
     // move the mouth / vent while the satellite is speaking
     satTalk = setInterval(() => body.note(60 + Math.random() * 12, 0.1), 150);
-  } else if (["listening", "curious"].includes(body.mood)) setMood(isNight() ? "sleepy" : "idle");
+  } else if (["listening", "curious"].includes(body.mood)) setMood(baseMood());
 }
 
 // ---------- wake word (Android app: phone mic -> HA Assist pipeline) ----------
@@ -489,7 +542,7 @@ onNative("mic", (ev) => {
 
 ha.on("status", (s) => {
   setStatus(s);
-  if (s === "connected") { findSatellite(); findTtsEngine(); }
+  if (s === "connected") { findSatellite(); findTtsEngine(); hunger.connect(); }
   if (s === "connected" && native?.setHaBase) native.setHaBase(ha.baseUrl);
   if (ears) {
     if (s === "connected") { ears._finishRun(); ears.running ? ears._next() : ears.start(); }
@@ -514,6 +567,7 @@ ha.subscribe("rocky_say", (ev) => {
 ha.subscribe("rocky_mood", (ev) => setMood(ev.data?.mood || "idle", ev.data?.seconds || 6));
 
 ha.subscribe("state_changed", (ev) => {
+  if (hunger.onStateChanged(ev)) return;
   if (ev.data?.entity_id === S.weatherEntity && ev.data.new_state) {
     const w = ev.data.new_state;
     weather = { at: Date.now(), state: w.state, temp: w.attributes?.temperature, unit: w.attributes?.temperature_unit || "" };
@@ -555,7 +609,7 @@ function wake() {
   body.wave(2.5);
 }
 $("tapToWake").addEventListener("pointerdown", (e) => { e.stopPropagation(); wake(); });
-body.setMood(isNight() ? "sleepy" : "idle");
+body.setMood(baseMood());
 // the Android app allows audio without a tap, so wake up straight away
 if (native || params.has("autowake")) setTimeout(wake, 600);
 
@@ -586,6 +640,7 @@ function openSettings() {
   $("sStyle").value = S.style === "rocky" ? "rocky" : "eyes";
   $("sVoice").value = S.voice || "rocky";
   $("sSaver").value = String(S.screensaverMinutes ?? 5);
+  $("hungerInfo").textContent = "Hunger: " + hunger.describe();
   const hhmm = (t) => { const m = toMinutes(t); return m == null ? "" : String(Math.floor(m / 60)).padStart(2, "0") + ":" + String(m % 60).padStart(2, "0"); };
   $("sNightStart").value = hhmm(S.sleep?.start);
   $("sNightEnd").value = hhmm(S.sleep?.end);
@@ -644,6 +699,11 @@ $("sConn").addEventListener("click", async () => {
 });
 $("sTest").addEventListener("click", () => { voice.unlock(); voice.say("Test test. I am " + S.name + ". Sound good, question?", "happy"); });
 $("sClose").addEventListener("click", () => panel.close());
+$("sFeed").addEventListener("click", () => {
+  hunger.feedFromApp()
+    .then(() => { $("hungerInfo").textContent = "Fed! (pressed " + hunger.entity + ")"; })
+    .catch((e) => { $("hungerInfo").textContent = "Couldn't press " + hunger.entity + ": " + e.message; });
+});
 // live wake word diagnostics while Settings is open
 function showWakeDiag() {
   const box = $("wakeDiag");
