@@ -89,6 +89,17 @@ export default {
   batteryCriticalC: 50,
   batteryLowPercent: 15,
 
+  // Android app only: Rocky looks for faces with the phone's front camera.
+  // Only face positions are used, on the phone; no pictures are saved or sent.
+  // His eyes follow you, he greets you when you sit down and wakes from the
+  // screensaver when you look at him. Off at night and when the phone is hot.
+  camera: true,
+  cameraFinder: "auto",        // auto | chip (camera's own face detection) | software
+  cameraFlip: "none",          // none | x | y | both, if his eyes look the wrong way
+  cameraGreetAfterMinutes: 10, // say hello if you were gone at least this long
+  cameraGoneSeconds: 90,       // no face for this long = you left
+  cameraSaverMinutes: 1,       // screensaver this soon after you leave
+
   weatherEntity: "weather.home", // used for the double-tap report
 
   // Optional HA scripts run when a mood starts (e.g. the ESPHome wiggle base).

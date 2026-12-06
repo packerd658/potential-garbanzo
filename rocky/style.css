@@ -216,3 +216,11 @@ dialog button.primary { background: #d9963f; border-color: #d9963f; color: #1d19
 @media (orientation: landscape) and (max-height: 500px) {
   #stage { padding: 6vh 18vw 14vh; }
 }
+
+/* camera diagnostics: where Rocky sees your face (as in a mirror) */
+#camDiag { display: flex; gap: 10px; align-items: flex-start; margin: 4px 0 10px; font-size: 13px; color: var(--muted); line-height: 1.4; }
+#camDiag[hidden] { display: none; }
+#camView { position: relative; flex: none; width: 96px; height: 72px; border-radius: 6px; background: #110e0c; border: 1px solid #2a2420; overflow: hidden; }
+#camDot { position: absolute; transform: translate(-50%, -50%); border-radius: 50%; border: 2px solid #5ff0d0; transition: left .2s, top .2s, width .2s, height .2s; }
+#camInfo { flex: 1; }
+dialog .timeRow[hidden] { display: none; }

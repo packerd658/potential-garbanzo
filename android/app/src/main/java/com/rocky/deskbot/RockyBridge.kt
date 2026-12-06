@@ -40,6 +40,9 @@ class RockyBridge(private val activity: MainActivity, private val web: WebView) 
     @Volatile private var micThread: Thread? = null
     @Volatile private var micOn = false
 
+    private val camera = RockyCamera(activity) { json -> sendJson(json) }
+    private var pendingCamMode: String? = null
+
     private var tts: TextToSpeech? = null
     private var ttsReady = false
     private val ttsQueue = mutableListOf<() -> Unit>()
@@ -194,6 +197,34 @@ class RockyBridge(private val activity: MainActivity, private val web: WebView) 
         micThread = null
     }
 
+    // ---------- front camera (face finding, on the phone only) ----------
+
+    /** mode: "auto" | "chip" | "software". Results arrive as {kind:"faces"} / {kind:"camera"}. */
+    @JavascriptInterface
+    fun startCamera(mode: String) = main.post {
+        if (activity.checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
+            pendingCamMode = mode
+            activity.requestCamera()
+            return@post
+        }
+        camera.start(mode)
+    }
+
+    @JavascriptInterface
+    fun stopCamera() = main.post {
+        pendingCamMode = null
+        camera.stop()
+    }
+
+    fun onCameraPermission(granted: Boolean) {
+        val mode = pendingCamMode ?: return
+        pendingCamMode = null
+        if (granted) camera.start(mode) else emit("camera", "type" to "denied")
+    }
+
+    fun onPause() = camera.suspend()
+    fun onResume() = camera.resume()
+
     // ---------- speech out ----------
 
     @JavascriptInterface
@@ -297,11 +328,16 @@ class RockyBridge(private val activity: MainActivity, private val web: WebView) 
     private fun emit(kind: String, vararg pairs: Pair<String, Any>) {
         val json = JSONObject().put("kind", kind)
         pairs.forEach { (k, v) -> json.put(k, v) }
+        sendJson(json)
+    }
+
+    private fun sendJson(json: JSONObject) {
         main.post { web.evaluateJavascript("window.__rockyNative && window.__rockyNative($json)", null) }
     }
 
     fun shutdown() {
         stopMic()
+        camera.shutdown()
         recognizer?.destroy()
         tts?.shutdown()
     }

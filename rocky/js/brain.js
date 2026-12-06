@@ -45,6 +45,10 @@ export const LINES = {
   leaving: ["Okay. Nobody care for Rocky. I go now. Goodbye, friend.", "I go find better friend. Goodbye.", "I pack my bag. I go back to Erid. Goodbye, friend."],
   returned: ["Hmph. I smell food. I hear game. Okay... I come back.", "I am back. You be better friend now, question?", "I come back. But only because food smell good."],
   returnedHappy: ["Actually... I miss you. Good good.", "Is good to be home, friend."],
+  seeYou: ["Friend! I see you! Good good.", "You are back! Hello hello!", "Ah! Is friend! I am happy, very.", "I see you, friend. Welcome back!", "Friend here! Rocky not alone now. Good."],
+  seeMorning: ["Good morning, friend! I see you! Sleep good, question?", "Morning, friend! You are here. Good start of day, very."],
+  seeHungry: ["Friend! You are here! I am hungry, question?", "I see you! You bring food, question?"],
+  seeBored: ["Friend! You are here! We play, question?", "I see you! Finally! Game time, question?"],
   notHungry: ["I am full already, but thank you, friend.", "Is nice, but tummy is full. Maybe later.", "Thank you! I save for later."],
 };
 

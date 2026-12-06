@@ -1,8 +1,3 @@
-Android app for Home Assistant that connects locally, over Tailscale, or remotely — and switches automatically when your network changes. Android 7.0 through Android 17.
-home-assistant  android  tailscale  kotlin  webview  smart-home  home-automation  android-app
-
----
-
 # Rocky desk bot
 
 An animated desk companion for an old phone (built for a **Galaxy S8+** on a stand), with Rocky's
@@ -154,6 +149,42 @@ Rocky gets bored too. You play with him with a **Play with Rocky** button in the
 
 Change the times with `restlessAfterHours`, `boredAfterHours` and `veryBoredAfterHours` in
 `rocky/js/config.js`, or set `boredom: false` to turn it off.
+
+## Rocky sees you (front camera)
+
+In the Android app, Rocky uses the phone's front camera to find faces:
+
+- **His eyes follow you** as you move around the desk.
+- **He greets you** when you sit down after being away for 10 minutes or more. The first time
+  he sees you each day it's a "good morning". If he's hungry or bored, he asks for food or a game
+  instead.
+- **Looking at him wakes him** from the screensaver. Hold your face in view for a couple of
+  seconds.
+- **He notices when you leave**: after about 90 seconds without seeing you, he looks around
+  for you. The screensaver then comes on after 1 minute instead of the usual timeout, and he
+  stops muttering to an empty room.
+
+**Privacy.** Faces are found on the phone. Only each face's position and size are passed on,
+not to Home Assistant and not even to Rocky's own page. No pictures are saved or sent.
+
+**Heat.** The camera runs at a low frame rate. It switches off at night and while the phone is
+hot (`batteryHotC`), and turns back on when the phone cools down.
+
+**Settings** (Back button):
+- **Look for faces with the front camera:** turns the feature on or off.
+- **Face finder:**
+  - *Camera chip* uses the camera's own face detection, which is the coolest option.
+  - *Software* uses Android's built-in face finder and works on any phone.
+  - *Automatic* picks Camera chip when the phone supports it.
+- **If his eyes look the wrong way:** a left/right or up/down flip, if the phone reports the
+  camera turned differently.
+- **Diagnostics:** a small box with a dot where he sees your face, the frame rate and the light
+  level ("too dark to see" means the room is too dim for the camera).
+
+The first time, Android asks for camera permission. If you said no, allow it in Android
+Settings → Apps → Rocky → Permissions → Camera, then restart Rocky. The timings are in
+`rocky/js/config.js` (`cameraGreetAfterMinutes`, `cameraGoneSeconds`, `cameraSaverMinutes`).
+In Fully Kiosk (no APK) there's no camera feature.
 
 ## If you neglect him, he leaves
 

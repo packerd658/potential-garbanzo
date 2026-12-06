@@ -98,6 +98,28 @@
       <div class="meter"><span id="micLevel"></span></div>
       <div id="wakeInfo"></div>
     </div>
+    <label class="row" id="camRow" hidden><input id="sCam" type="checkbox"> Look for faces with the front camera (pictures stay on the phone)</label>
+    <div id="camOpts" hidden class="timeRow">
+      <label>Face finder
+        <select id="sCamFinder">
+          <option value="auto">Automatic</option>
+          <option value="chip">Camera chip (cooler)</option>
+          <option value="software">Software (works everywhere)</option>
+        </select>
+      </label>
+      <label>If his eyes look the wrong way
+        <select id="sCamFlip">
+          <option value="none">No fix needed</option>
+          <option value="x">Flip left / right</option>
+          <option value="y">Flip up / down</option>
+          <option value="both">Flip both</option>
+        </select>
+      </label>
+    </div>
+    <div id="camDiag" hidden>
+      <div id="camView"><span id="camDot" hidden></span></div>
+      <div id="camInfo"></div>
+    </div>
     <label class="row" id="bootRow" hidden><input id="sBoot" type="checkbox"> Start Rocky when the phone boots</label>
     <div class="timeRow">
       <label>Night mode from <input id="sNightStart" type="time"></label>

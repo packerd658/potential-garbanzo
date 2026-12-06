@@ -9,6 +9,7 @@ import { WakeWord } from "./wakeword.js";
 import { playRockyVoice } from "./rockyvoice.js";
 import { Need } from "./needs.js";
 import { BatteryMonitor } from "./battery.js";
+import { Vision } from "./vision.js";
 
 // ---------- settings ----------
 const STORE = "rocky.settings";
@@ -196,6 +197,7 @@ setInterval(() => {
   if (n && !wasNight) say(pick(LINES.night), "sleepy");
   if (!n && wasNight) say(pick(LINES.wake), "happy");
   wasNight = n;
+  updateVision();
   if (["idle", "hungry", "bored", "sleepy"].includes(body.mood) && body.mood !== baseMood()) body.setMood(baseMood());
 
   // hunger: re-check, and nag while hungry (never at night)
@@ -223,7 +225,8 @@ setInterval(() => {
 
   // idle behaviour every so often
   const quiet = (Date.now() - lastActivity) / 1000;
-  if (!n && awake && !away && !saverActive && quiet > 90 && Math.random() < 0.25) {
+  const nobodyHere = vision?.on && !vision.present;
+  if (!n && awake && !away && !saverActive && !nobodyHere && quiet > 90 && Math.random() < 0.25) {
     lastActivity = Date.now();
     if (S.idleChatter && Math.random() < 0.5) say(pick(LINES.idle), pick(["idle", "curious", "happy"]), { idle: true });
     else { body.wave(2); voice.chirp("curious"); }
@@ -301,6 +304,7 @@ const batteryNag = {};
 const battery = new BatteryMonitor({
   ha, settings: S,
   onStatus(status, prev, r) {
+    if (status !== prev) updateVision();
     const now = Date.now();
     const due = (kind, minutes) => {
       if (status !== prev || now - (batteryNag[kind] || 0) > minutes * 60000) { batteryNag[kind] = now; return true; }
@@ -379,6 +383,7 @@ async function leave() {
   const reason = neglectHours().hunger >= (S.leaveAfterStarvingHours ?? 6) ? "hunger" : "boredom";
   if (ha.connected) ha.fireEvent("rocky_left", { reason }).catch(() => {});
   setHomeEntity(false);
+  updateVision();
   wakeFromSaver(); wakeQuietly();
   await say(pick(LINES.leaving), "sad");
   // walk off the screen with little footsteps
@@ -407,6 +412,7 @@ async function comeBack() {
   away = false; awayItems = { food: false, toy: false }; warnedLeave = false; saveAway();
   if (ha.connected) ha.fireEvent("rocky_returned", {}).catch(() => {});
   setHomeEntity(true);
+  updateVision();
   // you left food and a toy: count it as fed and played with
   if (hunger.isNeedy() || hunger.status === "peckish") hunger._set(Date.now());
   if (boredom.isNeedy() || boredom.status === "restless") boredom._set(Date.now());
@@ -528,7 +534,11 @@ saver.addEventListener("pointerdown", (e) => { e.preventDefault(); e.stopPropaga
 setInterval(() => {
   const mins = Number(S.screensaverMinutes) || 0;
   if (!mins || saverActive || panel?.open) return;
-  if (Date.now() - lastUserActivity > mins * 60000 && !$("subtitle").classList.contains("show")) startSaver();
+  const quiet = Date.now() - lastUserActivity;
+  // the camera sees nobody at the desk: no need to keep his face lit
+  const soon = Math.min(mins, S.cameraSaverMinutes ?? 1) * 60000;
+  const nobody = vision?.on && vision.stats.started && !vision.present && vision.absentMs() > soon;
+  if ((quiet > mins * 60000 || (nobody && quiet > soon)) && !$("subtitle").classList.contains("show")) startSaver();
 }, 5000);
 
 // ---------- touch ----------
@@ -764,6 +774,48 @@ onNative("mic", (ev) => {
   if (ev.type === "error") say("My ears not work. Microphone busy, question?", "sad");
 });
 
+// ---------- camera: Rocky sees you (Android app) ----------
+const clamp1 = (v) => Math.max(-1, Math.min(1, v));
+const vision = native?.startCamera ? new Vision(S, {
+  onFace(x, y) {
+    // follow you with his eyes (a little exaggerated so it's easy to notice)
+    if (body.lookAt && !saverActive && !away) body.lookAt(clamp1(x * 1.6), clamp1(y * 1.4));
+  },
+  onArrive({ firstToday }) {
+    if (away || isNight()) return;
+    wakeFromSaver();
+    wakeQuietly();
+    lastActivity = Date.now();
+    if (hunger.isNeedy()) { voice.growl(); setTimeout(() => say(pick(LINES.seeHungry), "hungry"), 1200); return; }
+    if (boredom.isNeedy()) { say(pick(LINES.seeBored), "excited"); return; }
+    say(pick(firstToday ? LINES.seeMorning : LINES.seeYou), "excited");
+    body.wave(2);
+  },
+  onGaze() {
+    // you looked at him while the screensaver was on
+    if (saverActive && !away && !isNight()) { wakeFromSaver(); voice.chirp("wake"); }
+  },
+  onLeave() {
+    // you've gone: he looks around for you for a moment
+    if (away || isNight() || saverActive) return;
+    setMood("curious", 3);
+    body.lookAt?.(Math.random() < 0.5 ? -0.9 : 0.9, -0.2);
+  },
+  onDenied() {
+    say("I need camera permission to see you, friend.", "sad");
+    subtitleNote("To let Rocky see you: Android Settings → Apps → Rocky → Permissions → Camera → Allow, then restart Rocky. Or untick \"Look for faces\" in Rocky's Settings.");
+  },
+}) : null;
+function updateVision() {
+  if (!vision) return;
+  if (!S.camera) return vision.want(false, "turned off in Settings");
+  if (isNight()) return vision.want(false, "night mode");
+  if (away) return vision.want(false, `${S.name} is away`);
+  if (["hot", "critical"].includes(battery.status)) return vision.want(false, "phone is too hot, cooling down");
+  vision.want(true);
+}
+setTimeout(updateVision, 1500);
+
 ha.on("status", (s) => {
   setStatus(s);
   if (s === "connected") { findSatellite(); findTtsEngine(); hunger.connect().then(() => boredom.connect()).then(syncHome).then(() => battery.connect()); }
@@ -861,6 +913,11 @@ function openSettings() {
   $("wakeRow").hidden = !(native && native.startMic);
   $("sWake").checked = !!S.wakeWord;
   showWakeDiag();
+  $("camRow").hidden = $("camOpts").hidden = !vision;
+  $("sCam").checked = !!S.camera;
+  $("sCamFinder").value = S.cameraFinder || "auto";
+  $("sCamFlip").value = S.cameraFlip || "none";
+  showCamDiag();
   if (native) $("sBoot").checked = native.getLaunchOnBoot();
   $("sToken").value = local.token || "";
   $("sAgent").value = S.conversationAgent || "";
@@ -917,6 +974,9 @@ $("sSave").addEventListener("click", () => {
     sleep: { start: $("sNightStart").value, end: $("sNightEnd").value },
     ttsEngine: $("sTtsEngine").value,
     wakeWord: $("sWake").checked,
+    camera: $("sCam").checked,
+    cameraFinder: $("sCamFinder").value,
+    cameraFlip: $("sCamFlip").value,
   });
   save(local);
   if (native) native.setLaunchOnBoot($("sBoot").checked);
@@ -963,6 +1023,27 @@ function showWakeDiag() {
       (st.error ? `Last error: ${st.error}\n` : "") +
       (st.log.length ? "Recent: " + st.log.join(" → ") : "");
   }, 250);
+}
+
+// live camera diagnostics while Settings is open
+function showCamDiag() {
+  const box = $("camDiag");
+  box.hidden = !vision;
+  if (!vision) return;
+  clearInterval(showCamDiag.t);
+  const tick = () => {
+    if (!panel.open) return clearInterval(showCamDiag.t);
+    $("camInfo").innerText = vision.describe();
+    const f = vision.on ? vision.stats.face : null;
+    const dot = $("camDot");
+    dot.hidden = !f;
+    if (f) {
+      const d = Math.max(8, Math.min(60, f.size * 100));
+      Object.assign(dot.style, { left: f.x * 100 + "%", top: f.y * 100 + "%", width: d + "px", height: d + "px" });
+    }
+  };
+  tick();
+  showCamDiag.t = setInterval(tick, 250);
 }
 
 // Android back button toggles settings

@@ -142,9 +142,11 @@ class MainActivity : Activity() {
     override fun onResume() {
         super.onResume()
         web.onResume()
+        bridge.onResume()
     }
 
     override fun onPause() {
+        bridge.onPause()
         web.onPause()
         super.onPause()
     }
@@ -155,20 +157,34 @@ class MainActivity : Activity() {
         super.onDestroy()
     }
 
-    fun requestMic() {
-        requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), REQ_MIC)
+    // Android shows one permission question at a time, so queue them.
+    private val permQueue = ArrayDeque<Pair<String, Int>>()
+    private var permAsking = false
+
+    fun requestMic() = askPermission(Manifest.permission.RECORD_AUDIO, REQ_MIC)
+    fun requestCamera() = askPermission(Manifest.permission.CAMERA, REQ_CAM)
+
+    private fun askPermission(perm: String, code: Int) {
+        if (permAsking) { if (permQueue.none { it.second == code }) permQueue.addLast(perm to code); return }
+        permAsking = true
+        requestPermissions(arrayOf(perm), code)
     }
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
-        if (requestCode == REQ_MIC) {
-            bridge.onMicPermission(grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED)
+        val granted = grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED
+        when (requestCode) {
+            REQ_MIC -> bridge.onMicPermission(granted)
+            REQ_CAM -> bridge.onCameraPermission(granted)
         }
+        permAsking = false
+        permQueue.removeFirstOrNull()?.let { askPermission(it.first, it.second) }
     }
 
     companion object {
         const val HOST = "appassets.androidplatform.net"
         @Volatile var haBase: String? = null
         private const val REQ_MIC = 42
+        private const val REQ_CAM = 43
     }
 }
