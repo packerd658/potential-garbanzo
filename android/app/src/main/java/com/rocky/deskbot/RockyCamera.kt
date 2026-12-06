@@ -162,7 +162,7 @@ class RockyCamera(private val activity: Activity, private val send: (JSONObject)
                     cam.close()
                     if (device === cam) device = null
                     closeNow()
-                    status("busy", "another app is using the camera")
+                    status("busy", "text" to "another app is using the camera")
                     retryLater()
                 }
                 override fun onError(cam: CameraDevice, err: Int) {
