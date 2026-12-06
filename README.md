@@ -174,9 +174,10 @@ hot (`batteryHotC`), and turns back on when the phone cools down.
 **Settings** (Back button):
 - **Look for faces with the front camera:** turns the feature on or off.
 - **Face finder:**
-  - *Camera chip* uses the camera's own face detection, which is the coolest option.
-  - *Software* uses Android's built-in face finder and works on any phone.
-  - *Automatic* picks Camera chip when the phone supports it.
+  - *Software* uses Android's built-in face finder. On the S8+ it found a face in about 70% of
+    checks, so *Automatic* uses it.
+  - *Camera chip* uses the camera's own face detection. It runs cooler, but on the S8+ it found
+    a face in only about 10% of checks.
 - **If his eyes look the wrong way:** a left/right or up/down flip, if the phone reports the
   camera turned differently.
 - **Diagnostics:** a small box with a dot where he sees your face, the frame rate and the light

@@ -94,7 +94,7 @@ export default {
   // His eyes follow you, he greets you when you sit down and wakes from the
   // screensaver when you look at him. Off at night and when the phone is hot.
   camera: true,
-  cameraFinder: "auto",        // auto | chip (camera's own face detection) | software
+  cameraFinder: "auto",        // auto (= software) | software | chip (camera's own face detection; misses faces on the S8+)
   cameraFlip: "none",          // none | x | y | both, if his eyes look the wrong way
   cameraGreetAfterMinutes: 10, // say hello if you were gone at least this long
   cameraGoneSeconds: 90,       // no face for this long = you left

@@ -35,9 +35,11 @@ import kotlin.math.abs
  * means the person is on the left side of the screen.
  *
  * Two face finders:
- *  - "chip": the camera's own face detection (Camera2 STATISTICS_FACES), very cheap.
+ *  - "chip": the camera's own face detection (Camera2 STATISTICS_FACES), very cheap
+ *    but unreliable on the S8+.
  *  - "software": Android's built-in android.media.FaceDetector on a small
  *    grey picture a few times a second. Works on any phone, no Google needed.
+ *    This is what "auto" uses.
  */
 @SuppressLint("MissingPermission")
 class RockyCamera(private val activity: Activity, private val send: (JSONObject) -> Unit) {
@@ -127,9 +129,10 @@ class RockyCamera(private val activity: Activity, private val send: (JSONObject)
         m.getCameraCharacteristics(it).get(CameraCharacteristics.LENS_FACING) == CameraCharacteristics.LENS_FACING_FRONT
     }
 
+    // "auto" = software: on the S8+ the camera chip found a face in only ~11% of
+    // frames versus ~71% for Android's FaceDetector, at the same desk position.
     private fun modeFor(mode: String): String = when {
-        mode == "software" -> "software"
-        hwFaceMode != CaptureRequest.STATISTICS_FACE_DETECT_MODE_OFF -> "chip"
+        mode == "chip" && hwFaceMode != CaptureRequest.STATISTICS_FACE_DETECT_MODE_OFF -> "chip"
         else -> "software"
     }
 
