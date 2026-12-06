@@ -59,6 +59,7 @@ class RockyCamera(private val activity: Activity, private val send: (JSONObject)
     private var activeArray: Rect? = null
     private var hwFaceMode = CaptureRequest.STATISTICS_FACE_DETECT_MODE_OFF
     private var frameSize = ""
+    private var startedMsg: JSONObject? = null
 
     private var frames = 0
     private var fpsT0 = 0L
@@ -75,7 +76,11 @@ class RockyCamera(private val activity: Activity, private val send: (JSONObject)
 
     fun start(mode: String) = handler.post {
         requestedMode = mode
-        if (wanted && device != null && modeFor(mode) == activeMode) return@post
+        if (wanted && device != null && modeFor(mode) == activeMode) {
+            // already running (e.g. the page reloaded): tell the page again
+            startedMsg?.let { send(JSONObject(it.toString())) }
+            return@post
+        }
         wanted = true
         retries = 0
         closeNow()
@@ -207,9 +212,11 @@ class RockyCamera(private val activity: Activity, private val send: (JSONObject)
                         s.setRepeatingRequest(req, captureCallback, handler)
                         retries = 0
                         frames = 0; fpsT0 = SystemClock.elapsedRealtime()
-                        status("started", "mode" to activeMode, "size" to frameSize,
-                            "fpsRange" to (fpsRange?.toString() ?: "default"),
-                            "chipFaces" to (hwFaceMode != CaptureRequest.STATISTICS_FACE_DETECT_MODE_OFF))
+                        startedMsg = JSONObject().put("kind", "camera").put("type", "started")
+                            .put("mode", activeMode).put("size", frameSize)
+                            .put("fpsRange", fpsRange?.toString() ?: "default")
+                            .put("chipFaces", hwFaceMode != CaptureRequest.STATISTICS_FACE_DETECT_MODE_OFF)
+                        send(JSONObject(startedMsg.toString()))
                     } catch (e: Exception) {
                         error(e.message ?: "camera would not start")
                         closeNow(); retryLater()
@@ -237,7 +244,7 @@ class RockyCamera(private val activity: Activity, private val send: (JSONObject)
         runCatching { session?.close() }
         runCatching { device?.close() }
         runCatching { reader?.close() }
-        session = null; device = null; reader = null
+        session = null; device = null; reader = null; startedMsg = null
         swFaces = JSONArray()
     }
 
