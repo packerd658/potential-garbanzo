@@ -1,0 +1,76 @@
+# Rocky feeding reminder
+#
+# Sends a notification to your phone when Rocky is hungry, with a
+# "Feed Rocky" button right in the notification.
+#   - hungry:   reminds you every 2 hours
+#   - starving: reminds you every hour
+#   - only between 08:00 and 20:30 (Rocky's daytime), never at night
+#   - pressing "Feed Rocky" in the notification feeds him and clears it
+#
+# HOW TO ADD IT
+#   1. Settings → Automations & scenes → Create automation → Create new automation
+#   2. ⋮ (top right) → Edit in YAML → replace everything with this file → Save
+#   3. Change BOTH lines that say notify.mobile_app_your_phone to your phone's
+#      notify action (Developer tools → Actions → type "notify.mobile_app" to
+#      see yours, e.g. notify.mobile_app_pixel_8).
+#
+# Needs the Rocky app running (it sends the `rocky_hunger` event every 5 min).
+
+alias: Rocky - feeding reminder
+description: Notify me when Rocky is hungry, with a Feed button in the notification.
+mode: queued
+triggers:
+  - trigger: event
+    event_type: rocky_hunger
+    id: hunger
+  - trigger: event
+    event_type: mobile_app_notification_action
+    event_data:
+      action: FEED_ROCKY
+    id: feed
+conditions:
+  - condition: template
+    value_template: >
+      {% if trigger.id == 'feed' %}
+        true
+      {% else %}
+        {% set status = trigger.event.data.status %}
+        {% set gap = 1 if status == 'starving' else 2 %}
+        {{ status in ['hungry', 'starving']
+           and today_at('08:00') <= now() < today_at('20:30')
+           and (this.attributes.last_triggered is none
+                or now() - this.attributes.last_triggered > timedelta(hours=gap)) }}
+      {% endif %}
+actions:
+  - choose:
+      # Feed button pressed in the notification
+      - conditions:
+          - condition: trigger
+            id: feed
+        sequence:
+          - action: input_button.press
+            target:
+              entity_id: input_button.feed_rocky
+          - action: notify.mobile_app_your_phone
+            data:
+              message: clear_notification
+              data:
+                tag: rocky_hunger
+    # Otherwise: Rocky is hungry, remind me
+    default:
+      - action: notify.mobile_app_your_phone
+        data:
+          title: >
+            {{ 'Rocky is STARVING! 😫' if trigger.event.data.status == 'starving'
+               else 'Rocky is hungry 🍎' }}
+          message: >
+            {{ 'No food long time. I am weak, friend. Feed Rocky now, please!'
+               if trigger.event.data.status == 'starving'
+               else 'Tummy empty. Feed me, question?' }}
+            (last fed {{ trigger.event.data.hours_awake_since_fed }} awake hours ago)
+          data:
+            tag: rocky_hunger          # replaces the previous reminder instead of stacking
+            group: rocky
+            actions:
+              - action: FEED_ROCKY
+                title: Feed Rocky

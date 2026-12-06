@@ -1,0 +1,83 @@
+# Example automations for the Rocky desk bot.
+# Paste into automations.yaml (or create them in the UI → Edit in YAML).
+#
+# Rocky listens for two custom events:
+#   rocky_say  -> { message, mood?, wave?, raw? }   make him talk
+#   rocky_mood -> { mood, seconds? }                change his posture only
+# and fires one:
+#   rocky_poked -> { count }                        someone tapped him
+#
+# Moods: idle, happy, excited, curious, sad, alarm, sleepy, listening
+
+- alias: "Rocky - morning briefing"
+  triggers:
+    - trigger: time
+      at: "07:30:00"
+  conditions:
+    - condition: state
+      entity_id: binary_sensor.workday_sensor   # remove if you don't have it
+      state: "on"
+  actions:
+    - event: rocky_say
+      event_data:
+        mood: happy
+        wave: true
+        raw: true
+        message: >
+          Good morning! Outside is {{ states('weather.home') | replace('-', ' ') }},
+          {{ state_attr('weather.home', 'temperature') | round(0) }} degrees.
+          You have work today. Go go go!
+
+- alias: "Rocky - laundry done"
+  triggers:
+    - trigger: state
+      entity_id: sensor.washer_status
+      to: "complete"
+  actions:
+    - event: rocky_say
+      event_data:
+        message: "Washing machine finish. Clothes wet. Go move them, question?"
+        mood: curious
+        raw: true
+
+- alias: "Rocky - poke three times toggles desk lamp"
+  triggers:
+    - trigger: event
+      event_type: rocky_poked
+  conditions:
+    - condition: template
+      value_template: "{{ trigger.event.data.count == 3 }}"
+  actions:
+    - action: light.toggle
+      target:
+        entity_id: light.desk_lamp
+    - event: rocky_say
+      event_data:
+        message: "Three poke means lamp. I am clever."
+        mood: excited
+        raw: true
+
+- alias: "Rocky - phone battery low"
+  triggers:
+    - trigger: numeric_state
+      entity_id: sensor.galaxy_s8_battery_level   # from the HA Companion app
+      below: 20
+  actions:
+    - event: rocky_say
+      event_data:
+        message: "My energy low. Need charger, please. Fast fast."
+        mood: sad
+        raw: true
+
+- alias: "Rocky - front door left open"
+  triggers:
+    - trigger: state
+      entity_id: binary_sensor.front_door
+      to: "on"
+      for: "00:05:00"
+  actions:
+    - event: rocky_say
+      event_data:
+        message: "Door open five minutes! Cold air enter! Close, question?"
+        mood: alarm
+        raw: true
