@@ -74,9 +74,10 @@ export class Face {
   poke() { this.pokeAt = performance.now(); this.blinkAt = performance.now(); }
 
   // nx, ny in -1..1 (screen position of a touch)
-  lookAt(nx, ny) {
+  // holdMs: how long to keep looking there before idle glancing resumes
+  lookAt(nx, ny, holdMs = 2500) {
     this.lookTarget = { x: nx * 22, y: ny * 14 };
-    this.nextGlance = performance.now() + 2500;
+    this.nextGlance = performance.now() + holdMs;
   }
 
   _loop(now) {

@@ -99,6 +99,8 @@ export default {
   cameraGreetAfterMinutes: 10, // say hello if you were gone at least this long
   cameraGoneSeconds: 90,       // no face for this long = you left
   cameraSaverMinutes: 1,       // screensaver this soon after you leave
+  cameraHoldSeconds: 8,        // keep looking at your last spot when the camera briefly loses you
+  cameraMinScore: 0.2,         // ignore face guesses less sure than this (0..1)
 
   weatherEntity: "weather.home", // used for the double-tap report
 

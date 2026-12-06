@@ -216,6 +216,10 @@ class RockyBridge(private val activity: MainActivity, private val web: WebView) 
         camera.stop()
     }
 
+    /** Settings → "Show what Rocky sees": small live grey pictures for aiming the phone. */
+    @JavascriptInterface
+    fun cameraPreview(on: Boolean) { camera.preview(on) }
+
     fun onCameraPermission(granted: Boolean) {
         val mode = pendingCamMode ?: return
         pendingCamMode = null

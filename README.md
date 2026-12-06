@@ -165,7 +165,8 @@ In the Android app, Rocky uses the phone's front camera to find faces:
   stops muttering to an empty room.
 
 **Privacy.** Faces are found on the phone. Only each face's position and size are passed on,
-not to Home Assistant and not even to Rocky's own page. No pictures are saved or sent.
+and nothing goes to Home Assistant. No pictures are saved or sent. The one exception is the
+"Show what Rocky sees" preview, which is shown on the phone's screen only while you have it open.
 
 **Heat.** The camera runs at a low frame rate. It switches off at night and while the phone is
 hot (`batteryHotC`), and turns back on when the phone cools down.
@@ -180,6 +181,9 @@ hot (`batteryHotC`), and turns back on when the phone cools down.
   camera turned differently.
 - **Diagnostics:** a small box with a dot where he sees your face, the frame rate and the light
   level ("too dark to see" means the room is too dim for the camera).
+- **Show what Rocky sees:** a small, live black-and-white picture for aiming the phone or the
+  stand so your face is in view. It's shown on the phone only, while Settings is open, and
+  switches off after 2 minutes.
 
 The first time, Android asks for camera permission. If you said no, allow it in Android
 Settings → Apps → Rocky → Permissions → Camera, then restart Rocky. The timings are in

@@ -779,7 +779,8 @@ const clamp1 = (v) => Math.max(-1, Math.min(1, v));
 const vision = native?.startCamera ? new Vision(S, {
   onFace(x, y) {
     // follow you with his eyes (a little exaggerated so it's easy to notice)
-    if (body.lookAt && !saverActive && !away) body.lookAt(clamp1(x * 1.6), clamp1(y * 1.4));
+    // keep looking at your last spot for a while if the camera briefly loses you
+    if (body.lookAt && !saverActive && !away) body.lookAt(clamp1(x * 1.6), clamp1(y * 1.4), (S.cameraHoldSeconds ?? 8) * 1000);
   },
   onArrive({ firstToday }) {
     if (away || isNight()) return;
@@ -1025,11 +1026,28 @@ function showWakeDiag() {
   }, 250);
 }
 
+// "Show what Rocky sees": small grey live pictures for aiming the phone.
+// They come from the Android app to this page only, while Settings is open.
+let camPreview = false;
+function setCamPreview(on) {
+  if (!vision || !native?.cameraPreview) return;
+  camPreview = on;
+  native.cameraPreview(on);
+  $("camDiag").classList.toggle("preview", on);
+  $("camImg").hidden = !on;
+  if (!on) $("camImg").removeAttribute("src");
+  $("sCamPreview").textContent = on ? "Hide picture" : "Show what Rocky sees";
+}
+onNative("preview", (ev) => { if (camPreview && panel.open) $("camImg").src = ev.data; });
+$("sCamPreview").addEventListener("click", () => setCamPreview(!camPreview));
+panel.addEventListener("close", () => setCamPreview(false));
+
 // live camera diagnostics while Settings is open
 function showCamDiag() {
   const box = $("camDiag");
   box.hidden = !vision;
   if (!vision) return;
+  $("sCamPreview").hidden = !native?.cameraPreview || !vision.on;
   clearInterval(showCamDiag.t);
   const tick = () => {
     if (!panel.open) return clearInterval(showCamDiag.t);

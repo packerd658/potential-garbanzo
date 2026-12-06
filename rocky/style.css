@@ -222,5 +222,8 @@ dialog button.primary { background: #d9963f; border-color: #d9963f; color: #1d19
 #camDiag[hidden] { display: none; }
 #camView { position: relative; flex: none; width: 96px; height: 72px; border-radius: 6px; background: #110e0c; border: 1px solid #2a2420; overflow: hidden; }
 #camDot { position: absolute; transform: translate(-50%, -50%); border-radius: 50%; border: 2px solid #5ff0d0; transition: left .2s, top .2s, width .2s, height .2s; }
-#camInfo { flex: 1; }
+#camText { flex: 1; }
+#camImg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+#camDiag.preview #camView { width: 240px; height: 180px; }
+#sCamPreview { margin-top: 6px; }
 dialog .timeRow[hidden] { display: none; }

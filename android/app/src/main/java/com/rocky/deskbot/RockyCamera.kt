@@ -105,6 +105,20 @@ class RockyCamera(private val activity: Activity, private val send: (JSONObject)
         handler.post { wanted = false; closeNow(); thread.quitSafely() }
     }
 
+    /**
+     * Live preview for aiming the phone (Settings → "Show what Rocky sees").
+     * Small grey pictures go to Rocky's own page on the phone, nowhere else,
+     * and only while this is on. Switches itself off after 2 minutes.
+     */
+    fun preview(on: Boolean) = handler.post {
+        previewOn = on
+        handler.removeCallbacks(previewOff)
+        if (on) handler.postDelayed(previewOff, 120_000)
+    }
+    @Volatile private var previewOn = false
+    private var lastPreview = 0L
+    private val previewOff = Runnable { previewOn = false }
+
     // ---------- opening ----------
 
     private fun manager() = activity.getSystemService(Context.CAMERA_SERVICE) as CameraManager
@@ -246,6 +260,7 @@ class RockyCamera(private val activity: Activity, private val send: (JSONObject)
         runCatching { reader?.close() }
         session = null; device = null; reader = null; startedMsg = null
         swFaces = JSONArray()
+        previewOn = false
     }
 
     // ---------- frames ----------
@@ -269,7 +284,7 @@ class RockyCamera(private val activity: Activity, private val send: (JSONObject)
         val faces = result.get(CaptureResult.STATISTICS_FACES) ?: return out
         val r = rotationNeeded()
         for (f in faces) {
-            if (f.score < 30) continue
+            if (f.score < 1) continue
             val b = f.bounds
             val u = (b.exactCenterX() - arr.left) / arr.width().toDouble()
             val v = (b.exactCenterY() - arr.top) / arr.height().toDouble()
@@ -295,6 +310,15 @@ class RockyCamera(private val activity: Activity, private val send: (JSONObject)
                 while (yy < h) { var xx = 0; while (xx < w) { sum += buf.get(yy * rowStride + xx * pixStride).toInt() and 0xFF; n++; xx += 16 }; yy += 16 }
                 light = if (n > 0) Math.round(sum * 100.0 / n / 255.0) / 100.0 else -1.0
             }
+            if (previewOn && now - lastPreview >= 500) {
+                lastPreview = now
+                val bmp = uprightGray(buf, w, h, rowStride, pixStride, 240)
+                val out = java.io.ByteArrayOutputStream()
+                bmp.compress(Bitmap.CompressFormat.JPEG, 60, out)
+                bmp.recycle()
+                send(JSONObject().put("kind", "preview")
+                    .put("data", "data:image/jpeg;base64," + android.util.Base64.encodeToString(out.toByteArray(), android.util.Base64.NO_WRAP)))
+            }
             if (activeMode == "software" && now - lastSw >= 350) {
                 lastSw = now
                 swFaces = softwareFaces(buf, w, h, rowStride, pixStride)
@@ -306,11 +330,11 @@ class RockyCamera(private val activity: Activity, private val send: (JSONObject)
         }
     }
 
-    /** Runs android.media.FaceDetector on a small upright grey copy of the picture. */
-    private fun softwareFaces(buf: ByteBuffer, w: Int, h: Int, rowStride: Int, pixStride: Int): JSONArray {
+    /** Small upright grey copy of the picture, as you'd see it in a mirror. */
+    private fun uprightGray(buf: ByteBuffer, w: Int, h: Int, rowStride: Int, pixStride: Int, longSide: Int): Bitmap {
         val r = rotationNeeded()
         val swap = r == 90 || r == 270
-        val scale = 320.0 / maxOf(w, h)
+        val scale = longSide.toDouble() / maxOf(w, h)
         var ow = ((if (swap) h else w) * scale).toInt()
         val oh = ((if (swap) w else h) * scale).toInt()
         if (ow % 2 == 1) ow-- // FaceDetector needs an even width
@@ -329,6 +353,13 @@ class RockyCamera(private val activity: Activity, private val send: (JSONObject)
         val bb = ByteBuffer.allocateDirect(px.size * 2).order(ByteOrder.nativeOrder())
         bb.asShortBuffer().put(px)
         bmp.copyPixelsFromBuffer(bb)
+        return bmp
+    }
+
+    /** Runs android.media.FaceDetector on a small upright grey copy of the picture. */
+    private fun softwareFaces(buf: ByteBuffer, w: Int, h: Int, rowStride: Int, pixStride: Int): JSONArray {
+        val bmp = uprightGray(buf, w, h, rowStride, pixStride, 320)
+        val ow = bmp.width; val oh = bmp.height
         val found = arrayOfNulls<FaceDetector.Face>(3)
         val n = try { FaceDetector(ow, oh, found.size).findFaces(bmp, found) } catch (e: Exception) { 0 }
         bmp.recycle()

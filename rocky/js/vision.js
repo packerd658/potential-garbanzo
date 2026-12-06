@@ -91,7 +91,13 @@ export class Vision {
     this.stats.mode = ev.mode || this.stats.mode;
     this.stats.fps = ev.fps || 0;
     this.stats.light = ev.light ?? null;
-    const faces = (ev.faces || []).map((f) => ({
+    const raw = ev.faces || [];
+    const minScore = this.s.cameraMinScore ?? 0.2;
+    this.stats.raw = raw.length;
+    if (raw.length) this.stats.scores = raw.map((f) => Math.round(f.score * 100)).join(",");
+    // seen = updates with a face, for "how often does he see you"
+    this.stats.recent = (this.stats.recent || []).concat(raw.some((f) => f.score >= minScore) ? 1 : 0).slice(-50);
+    const faces = raw.filter((f) => f.score >= minScore).map((f) => ({
       ...f,
       x: flip === "x" || flip === "both" ? 1 - f.x : f.x,
       y: flip === "y" || flip === "both" ? 1 - f.y : f.y,
@@ -149,7 +155,8 @@ export class Vision {
       const side = st.face.x < 0.4 ? "on the left" : st.face.x > 0.6 ? "on the right" : "in the middle";
       who = `sees you ${side} (face ${Math.round(st.face.size * 100)}% of the picture)` + (st.faces > 1 ? ` · ${st.faces} faces` : "");
     } else who = this.lastSeen ? `nobody in view · last saw someone ${ago(this.absentMs())}` : "nobody seen yet";
-    return `Camera: on · face finder: ${finder} · ${st.fps} fps${light}\n` +
+    const rate = st.recent?.length ? ` · sees a face in ${Math.round(st.recent.reduce((a, b) => a + b, 0) * 100 / st.recent.length)}% of the last ${st.recent.length} checks` : "";
+    return `Camera: on · face finder: ${finder} · ${st.fps} fps${light}${rate}\n` +
       `${who} · ${this.present ? "you're here" : "you're away"}` +
       (st.error ? `\nLast error: ${st.error}` : "");
   }
