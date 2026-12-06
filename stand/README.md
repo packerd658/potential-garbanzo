@@ -19,7 +19,8 @@ filament.
   speaker and microphone** stay free whichever way round you put it. That matters for the wake word.
 - **Buttons not pressed:** the phone rests on **two pads near its ends**, with a 2.5 mm channel
   between them. The volume, Bixby and power buttons on the long edges don't get pressed.
-- **Cooling:** the vented back plate lets heat out, which helps the battery.
+- **Cooling:** the back plate has tall vent slots that let heat out, which helps the battery.
+  Their pointed tops print without bridging.
 - **Tilt and lip:** tilted back 22°, which suits a desk. The front lip covers only 6 mm of the
   screen edge.
 
@@ -28,10 +29,12 @@ filament.
 - **Material:** **PETG** recommended. A charging phone gets warm, and PLA can slowly sag. PLA is
   fine if the phone stays cool.
 - **Orientation:** as exported. Flat bottom down, no rotation.
-- **Supports:** **none needed.**
+- **Supports:** **none needed.** Every overhang is 45° or less, so you shouldn't get a "floating
+  cantilever" warning.
 - **Layers and walls:** 0.2 mm layers, 3 walls, 15–20% gyroid infill.
-- **Brim:** a 3–5 mm brim helps the little toes stick to the bed. Peel it off afterwards.
-- **Time:** about 5–7 hours on a Bambu A1/P1 at standard speed.
+- **Brim:** set **Brim type → Outer brim only**, 3–5 mm. It helps the little toes stick to the
+  bed. Peel it off afterwards.
+- **Time:** about 2¾ hours on a Bambu P2S at 0.16 mm, about 110 g of PLA.
 
 ## Using a case, or another phone
 

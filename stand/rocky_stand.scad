@@ -7,7 +7,8 @@
 //    speaker and microphone are free whichever way you turn the phone.
 //  * The phone rests on two pads near its ends; the channel between them keeps
 //    the volume/Bixby/power buttons on the long edge from being pressed.
-//  * Vented back plate for cooling; "ROCKY" engraved on the front lip.
+//  * Vented back plate (pointed slots, no bridging); "ROCKY" engraved on the lip.
+//  * Every overhang is 45 degrees or less: no supports, no floating cantilevers.
 //  * Flat bottom, prints without supports (PETG recommended: phones get warm).
 //
 // Change the parameters below (or in OpenSCAD's Customizer) for a case or
@@ -104,10 +105,14 @@ module cradle_shape() {
         // button-relief channel between the two end pads
         translate([-cradle_len / 2 + pad_len, 3 - 0.01, floor_t - groove_d])
             cube([cradle_len - 2 * pad_len, slot + 0.02, groove_d + 1]);
-        // vents through the back plate (skip the rib positions)
-        for (zc = [floor_t + 14, floor_t + 24, floor_t + 34, floor_t + 44])
-            for (xc = [-50, -17, 17, 50])
-                translate([xc - 12, 3 + slot - 1, zc - 2.2]) cube([24, plate_t + 2, 4.4]);
+        // vents through the back plate: tall slots with pointed 45-degree tops,
+        // so they print without any bridging (skip the rib positions)
+        for (xc = [-58 : 8 : 58])
+            if (abs(abs(xc) - 33.5) > 6)
+                translate([xc, 3 + slot + plate_t + 1, floor_t + 10])
+                    rotate([90, 0, 0])
+                        linear_extrude(height = plate_t + 2)
+                            polygon([[-2.4, 0], [2.4, 0], [2.4, 30], [0, 32.4], [-2.4, 30]]);
         // soften the top corners of the back plate
         for (s = [-1, 1])
             translate([s * cradle_len / 2, 3 + slot - 1, floor_t + back_h])
@@ -119,12 +124,16 @@ module cradle() {
     translate([0, cradle_y, top_z]) rotate([-tilt, 0, 0]) cradle_shape();
 }
 
-// solid wedge that joins the leaned-back cradle to the boulder
+// solid wedge that joins the leaned-back cradle to the boulder.
+// Its sides slope in at 45 degrees down into the rock, so the cradle ends
+// (which stick out past the top of the boulder) never print over thin air.
+neck_drop = 15;
 module cradle_neck() {
     hull() {
         translate([0, cradle_y, top_z]) rotate([-tilt, 0, 0])
             translate([-cradle_len / 2, 0, 0]) cube([cradle_len, cradle_d, 0.5]);
-        translate([-cradle_len / 2, cradle_y, top_z - 6]) cube([cradle_len, cradle_d + 8, 1]);
+        translate([-cradle_len / 2 + neck_drop, cradle_y + 2, top_z - neck_drop])
+            cube([cradle_len - 2 * neck_drop, cradle_d + 8, 1]);
     }
 }
 
