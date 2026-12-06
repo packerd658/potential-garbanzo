@@ -34,6 +34,7 @@ homeassistant/
   rocky_automations.yaml    example automations (morning brief, laundry, 3-poke lamp…)
   rocky_prompt.md           personality prompt for an LLM Assist agent
 esphome/rocky-base.yaml     optional servo turntable so he can physically wiggle
+stand/                      3D-printable Rocky stand for the S8+ (STL + OpenSCAD)
 ```
 
 ## Phones without Google (Fully Kiosk + Wyoming satellite)
@@ -260,8 +261,9 @@ Either way:
 
   A smart plug that keeps the battery between about 30% and 80% is still the gentlest option,
   but it's optional.
-- Stand it in landscape. A cheap phone stand works. Glue felt "rocks" or a 3D-printed shell
-  around the bezel if you want it to look like a creature instead of a phone.
+- Stand it in landscape. **[`stand/`](stand/)** has a 3D-printable **Rocky stand** made for the
+  S8+: a low-poly rock body on five little legs, with the cable, speaker and mic left free and a
+  vented back. It includes an STL ready to print and an editable OpenSCAD file.
 
 ## 3. Make him smart (optional)
 
