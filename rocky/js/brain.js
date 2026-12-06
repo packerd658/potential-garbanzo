@@ -33,6 +33,13 @@ export const LINES = {
   pokeBored: ["Poke is fun! But game is more fun. Press play, question?", "Ha! More! Or real game, maybe, question?"],
   playAgain: ["More play? Yes yes!", "Again! Again!"],
   playDone: ["Ha ha! Fun, very!", "Good game, friend! I am happy, very.", "You are best play friend.", "Fun fun fun! Thank you!"],
+  // phone battery
+  batteryWarm: ["I am little bit warm. I like warm, I am from hot planet. But phone battery not like. Careful, friend.", "Getting warm in here. Is okay for now."],
+  batteryHot: ["I am too hot, friend! Phone battery not like heat. Unplug me or move me somewhere cool, question?", "Hot hot! Battery is too warm. Please unplug charger for while."],
+  batteryCritical: ["Danger! Battery is very hot! Unplug me now, please!", "Battery has problem! Unplug charger and check phone, friend. Fast!"],
+  batteryLow: ["My energy is low. Plug me in, question?", "Battery almost empty. Need charger, friend."],
+  batteryCool: ["Ahh. Cool now. Much better.", "Temperature good again. Thank you, friend."],
+
   // running away
   warnLeave: ["If nobody feed me or play, I go find better friend. I am serious, very.", "Last chance, friend. I pack my bag soon.", "I think about leaving. Is not joke, friend."],
   leaving: ["Okay. Nobody care for Rocky. I go now. Goodbye, friend.", "I go find better friend. Goodbye.", "I pack my bag. I go back to Erid. Goodbye, friend."],

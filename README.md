@@ -245,9 +245,21 @@ full-screen and asks the screen to stay awake.
 Either way:
 - Settings → Display → Screen timeout to max, and turn off Edge screen and Always On Display.
 - Volume up. The chords use the media volume.
-- **Battery:** a phone left on a charger 24/7 can swell. Put the charger on a smart plug and
-  let HA keep the battery between about 30% and 80% using the Companion app's
-  `sensor.<phone>_battery_level`.
+- **Battery:** a phone kept at 100% on a charger 24/7 wears faster and can swell. Heat is the
+  biggest factor, so:
+  - Keep it cool and out of a case.
+  - Use a slow (5 W) charger and turn off fast charging.
+  - Check now and then for bulging.
+
+  Rocky watches the phone's **battery temperature, level and health**. He complains if it gets
+  hot (45 °C or more) or reports a problem, and sends the readings to HA:
+  - `input_number.rocky_phone_battery`
+  - `input_number.rocky_phone_temperature`
+  - the `rocky_battery` event
+  - phone alerts: [`homeassistant/rocky_battery_alert.yaml`](homeassistant/rocky_battery_alert.yaml)
+
+  A smart plug that keeps the battery between about 30% and 80% is still the gentlest option,
+  but it's optional.
 - Stand it in landscape. A cheap phone stand works. Glue felt "rocks" or a 3D-printed shell
   around the bezel if you want it to look like a creature instead of a phone.
 

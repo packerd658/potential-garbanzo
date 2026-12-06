@@ -8,6 +8,7 @@ import { native, onNative } from "./native.js";
 import { WakeWord } from "./wakeword.js";
 import { playRockyVoice } from "./rockyvoice.js";
 import { Need } from "./needs.js";
+import { BatteryMonitor } from "./battery.js";
 
 // ---------- settings ----------
 const STORE = "rocky.settings";
@@ -295,6 +296,38 @@ async function play(wasStatus) {
   body.wave(2);
 }
 
+// ---------- phone battery watch ----------
+const batteryNag = {};
+const battery = new BatteryMonitor({
+  ha, settings: S,
+  onStatus(status, prev, r) {
+    const now = Date.now();
+    const due = (kind, minutes) => {
+      if (status !== prev || now - (batteryNag[kind] || 0) > minutes * 60000) { batteryNag[kind] = now; return true; }
+      return false;
+    };
+    const detail = `Phone battery ${r.level ?? "?"}%` + (r.temperature != null ? `, ${r.temperature.toFixed(1)} °C` : "") +
+      (r.health && !["good", "unknown"].includes(r.health) ? `, health: ${r.health}` : "") + ".";
+    if (status === "critical") {
+      // safety first: always, even at night or while he's away
+      if (due("critical", 10)) {
+        say(pick(LINES.batteryCritical), "alarm");
+        subtitleNote(detail + " Unplug the charger and let the phone cool down. If the back or screen looks swollen, stop using it.");
+      }
+    } else if (status === "hot") {
+      if (due("hot", 30)) { say(pick(LINES.batteryHot), "sad"); subtitleNote(detail + " Unplug the charger or move the phone somewhere cooler."); }
+    } else if (status === "low") {
+      if (!isNight() && !away && due("low", 30)) say(pick(LINES.batteryLow), "sad");
+    } else if (status === "warm") {
+      if (prev === "ok" && !isNight() && !away && due("warm", 120)) say(pick(LINES.batteryWarm), "curious");
+    } else if (["hot", "critical"].includes(prev)) {
+      say(pick(LINES.batteryCool), "happy");
+    }
+  },
+});
+setTimeout(() => battery.check(), 3000);
+setInterval(() => battery.check(), 60000);
+
 // ---------- running away (neglect) ----------
 const HOME_ENTITY = "input_boolean.rocky_is_home";
 let away = false, awayItems = { food: false, toy: false }, warnedLeave = false, returnTimer = null;
@@ -460,6 +493,7 @@ function drawSaver() {
     ? `${WEATHER_ICON[weather.state] || ""} ${Math.round(weather.temp)}${weather.unit}  ${weather.state.replace(/-/g, " ").replace("partlycloudy", "partly cloudy")}`
     : "";
   const needs = away ? ["gone away"] : [hunger.isNeedy() && "hungry", boredom.isNeedy() && "bored"].filter(Boolean);
+  if (["hot", "critical"].includes(battery.status)) needs.push("too hot (check the phone)");
   if (needs.length) $("sWeather").textContent += `${weather ? "   ·   " : ""}${S.name} is ${needs.join(" and ")}`;
 }
 function driftSaver() {
@@ -732,7 +766,7 @@ onNative("mic", (ev) => {
 
 ha.on("status", (s) => {
   setStatus(s);
-  if (s === "connected") { findSatellite(); findTtsEngine(); hunger.connect().then(() => boredom.connect()).then(syncHome); }
+  if (s === "connected") { findSatellite(); findTtsEngine(); hunger.connect().then(() => boredom.connect()).then(syncHome).then(() => battery.connect()); }
   if (s === "connected" && native?.setHaBase) native.setHaBase(ha.baseUrl);
   if (ears) {
     if (s === "connected") { ears._finishRun(); ears.running ? ears._next() : ears.start(); }
@@ -841,6 +875,7 @@ function openSettings() {
   $("sSaver").value = String(S.screensaverMinutes ?? 5);
   $("hungerInfo").textContent = "Hunger: " + hunger.describe();
   $("boredInfo").textContent = "Boredom: " + boredom.describe();
+  $("batteryInfo").textContent = "Phone battery: " + battery.describe();
   const hhmm = (t) => { const m = toMinutes(t); return m == null ? "" : String(Math.floor(m / 60)).padStart(2, "0") + ":" + String(m % 60).padStart(2, "0"); };
   $("sNightStart").value = hhmm(S.sleep?.start);
   $("sNightEnd").value = hhmm(S.sleep?.end);

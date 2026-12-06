@@ -4,6 +4,8 @@ import android.Manifest
 import android.annotation.SuppressLint
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
+import android.os.BatteryManager
 import android.content.pm.PackageManager
 import android.media.AudioFormat
 import android.media.AudioRecord
@@ -252,6 +254,40 @@ class RockyBridge(private val activity: MainActivity, private val web: WebView) 
 
     @JavascriptInterface
     fun setLaunchOnBoot(on: Boolean) = prefs.edit().putBoolean(KEY_BOOT, on).apply()
+
+    /** Phone battery: level %, temperature °C, charging, plug type and health, as JSON. */
+    @JavascriptInterface
+    fun battery(): String {
+        val i = activity.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED)) ?: return "{}"
+        val level = i.getIntExtra(BatteryManager.EXTRA_LEVEL, -1)
+        val scale = i.getIntExtra(BatteryManager.EXTRA_SCALE, 100).coerceAtLeast(1)
+        val tenths = i.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, Int.MIN_VALUE)
+        val status = i.getIntExtra(BatteryManager.EXTRA_STATUS, -1)
+        val plugged = i.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0)
+        val health = when (i.getIntExtra(BatteryManager.EXTRA_HEALTH, 0)) {
+            BatteryManager.BATTERY_HEALTH_GOOD -> "good"
+            BatteryManager.BATTERY_HEALTH_OVERHEAT -> "overheat"
+            BatteryManager.BATTERY_HEALTH_DEAD -> "dead"
+            BatteryManager.BATTERY_HEALTH_OVER_VOLTAGE -> "over voltage"
+            BatteryManager.BATTERY_HEALTH_UNSPECIFIED_FAILURE -> "failure"
+            BatteryManager.BATTERY_HEALTH_COLD -> "cold"
+            else -> "unknown"
+        }
+        return JSONObject()
+            .put("level", if (level >= 0) Math.round(level * 100f / scale) else JSONObject.NULL)
+            .put("temperature", if (tenths != Int.MIN_VALUE) tenths / 10.0 else JSONObject.NULL)
+            .put("charging", status == BatteryManager.BATTERY_STATUS_CHARGING)
+            .put("full", status == BatteryManager.BATTERY_STATUS_FULL)
+            .put("plugged", when (plugged) {
+                BatteryManager.BATTERY_PLUGGED_AC -> "charger"
+                BatteryManager.BATTERY_PLUGGED_USB -> "usb"
+                BatteryManager.BATTERY_PLUGGED_WIRELESS -> "wireless"
+                else -> "unplugged"
+            })
+            .put("health", health)
+            .put("voltage", i.getIntExtra(BatteryManager.EXTRA_VOLTAGE, 0) / 1000.0)
+            .toString()
+    }
 
     @JavascriptInterface
     fun version(): String = activity.packageManager.getPackageInfo(activity.packageName, 0).versionName ?: ""

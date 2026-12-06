@@ -8,6 +8,7 @@
 #   input_number.rocky_hunger, input_number.rocky_boredom  (0–100 %, updated by Rocky)
 #   input_button.feed_rocky, input_button.play_with_rocky
 #   input_boolean.rocky_is_home  (off while he has run away)
+#   input_number.rocky_phone_battery, input_number.rocky_phone_temperature
 
 type: vertical-stack
 cards:
@@ -108,3 +109,17 @@ cards:
           perform_action: input_button.press
           target:
             entity_id: input_button.play_with_rocky
+
+  # Phone battery (the S8+ running Rocky)
+  - type: horizontal-stack
+    cards:
+      - type: tile
+        entity: input_number.rocky_phone_battery
+        name: Phone battery
+        icon: mdi:battery-heart-variant
+        color: green
+      - type: tile
+        entity: input_number.rocky_phone_temperature
+        name: Phone temperature
+        icon: mdi:thermometer
+        color: deep-orange

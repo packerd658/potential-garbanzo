@@ -80,6 +80,15 @@ export default {
   leaveAfterVeryBoredHours: 10, // awake hours spent very bored before he leaves
   returnDelaySeconds: 20,       // after food and a toy are out
 
+  // Phone battery watch (Android app gives temperature too). Rocky warns
+  // when the phone gets hot and reports level/temperature to HA:
+  // input_number.rocky_phone_battery / input_number.rocky_phone_temperature.
+  batteryMonitor: true,
+  batteryWarmC: 40,
+  batteryHotC: 45,
+  batteryCriticalC: 50,
+  batteryLowPercent: 15,
+
   weatherEntity: "weather.home", // used for the double-tap report
 
   // Optional HA scripts run when a mood starts (e.g. the ESPHome wiggle base).
