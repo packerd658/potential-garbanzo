@@ -498,6 +498,8 @@ function drawSaver() {
   $("sWeather").textContent = weather
     ? `${WEATHER_ICON[weather.state] || ""} ${Math.round(weather.temp)}${weather.unit}  ${weather.state.replace(/-/g, " ").replace("partlycloudy", "partly cloudy")}`
     : "";
+  // his little saver eyes show the bored look while he's bored
+  saver.dataset.mood = !away && !isNight() && boredom.isNeedy() ? "bored" : "";
   const needs = away ? ["gone away"] : [hunger.isNeedy() && "hungry", boredom.isNeedy() && "bored"].filter(Boolean);
   if (["hot", "critical"].includes(battery.status)) needs.push("too hot (check the phone)");
   if (needs.length) $("sWeather").textContent += `${weather ? "   ·   " : ""}${S.name} is ${needs.join(" and ")}`;

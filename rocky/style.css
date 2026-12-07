@@ -146,6 +146,17 @@ body::after { /* mood tint */
 }
 #saver[data-night="yes"] .saver-eyes span { height: 3px; border-radius: 2px; margin-top: 10px; animation: none; }
 @keyframes saverBlink { 0%, 94%, 100% { transform: scaleY(1); } 96% { transform: scaleY(.1); } }
+/* bored: half-closed lids, his lavender bored colour, slow glances to the side */
+#saver[data-mood="bored"] .saver-eyes { animation: saverGlance 11s ease-in-out infinite; }
+#saver[data-mood="bored"] .saver-eyes span {
+  position: relative; overflow: hidden; background: #8279b4;
+  animation: saverSigh 11s infinite;
+}
+#saver[data-mood="bored"] .saver-eyes span::before {
+  content: ""; position: absolute; left: -2px; right: -2px; top: 0; height: 48%; background: #000;
+}
+@keyframes saverGlance { 0%, 18%, 100% { transform: translateX(0); } 26%, 58% { transform: translateX(14px); } 66%, 80% { transform: translateX(-6px); } }
+@keyframes saverSigh { 0%, 86%, 100% { transform: scaleY(1); } 90% { transform: scaleY(.15); } 93% { transform: scaleY(1); } }
 
 #tapToWake {
   position: fixed; inset: 0; z-index: 10;
