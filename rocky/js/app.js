@@ -481,11 +481,20 @@ let weather = null;
 const saver = $("saver");
 function noteActivity() { lastUserActivity = Date.now(); }
 
+// The weather entity from Settings, or (if that doesn't exist, e.g. HA named it
+// weather.forecast_home) the first weather.* entity Home Assistant has.
+let weatherId = null;
+function findWeather(states) {
+  const w = states.find((s) => s.entity_id === S.weatherEntity) ||
+    states.find((s) => s.entity_id.startsWith("weather.") && s.state !== "unavailable") || null;
+  weatherId = w ? w.entity_id : null;
+  return w;
+}
 async function refreshWeather(force) {
-  if (!ha.connected || !S.weatherEntity) return;
+  if (!ha.connected) return;
   if (weather && !force && Date.now() - weather.at < 10 * 60000) return;
   try {
-    const w = (await ha.getStates()).find((s) => s.entity_id === S.weatherEntity);
+    const w = findWeather(await ha.getStates());
     if (w) weather = { at: Date.now(), state: w.state, temp: w.attributes.temperature, unit: w.attributes.temperature_unit || "" };
   } catch {}
 }
@@ -587,10 +596,9 @@ function poke() {
 async function report() {
   const time = new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
   let text = `Time is ${time}.`;
-  if (ha.connected && S.weatherEntity) {
+  if (ha.connected) {
     try {
-      const states = await ha.getStates();
-      const w = states.find((s) => s.entity_id === S.weatherEntity);
+      const w = findWeather(await ha.getStates());
       if (w) {
         const temp = w.attributes.temperature, unit = w.attributes.temperature_unit || "";
         text += ` Outside is ${w.state.replace(/-/g, " ")}, ${temp} ${unit.replace("°", "degrees ")}.`;
@@ -887,7 +895,7 @@ ha.subscribe("state_changed", (ev) => {
     return;
   }
   if (hunger.onStateChanged(ev) || boredom.onStateChanged(ev)) return;
-  if (ev.data?.entity_id === S.weatherEntity && ev.data.new_state) {
+  if (weatherId && ev.data?.entity_id === weatherId && ev.data.new_state) {
     const w = ev.data.new_state;
     weather = { at: Date.now(), state: w.state, temp: w.attributes?.temperature, unit: w.attributes?.temperature_unit || "" };
   }
@@ -959,7 +967,7 @@ function openSettings() {
   $("sAgent").value = S.conversationAgent || "";
   $("sSat").value = local.satelliteEntity || "";
   $("sSatSpeak").checked = !!S.speakViaSatellite;
-  $("sWeather").value = S.weatherEntity || "";
+  $("sWeatherEntity").value = S.weatherEntity || "";
   $("sTts").checked = !!S.translatorVoice;
   $("sRockify").checked = !!S.rockifyReplies;
   $("sVol").value = S.chordVolume;
@@ -1000,7 +1008,7 @@ $("sSave").addEventListener("click", () => {
     conversationAgent: $("sAgent").value.trim(),
     satelliteEntity: $("sSat").value.trim(),
     speakViaSatellite: $("sSatSpeak").checked,
-    weatherEntity: $("sWeather").value.trim(),
+    weatherEntity: $("sWeatherEntity").value.trim(),
     translatorVoice: $("sTts").checked,
     rockifyReplies: $("sRockify").checked,
     chordVolume: parseFloat($("sVol").value),
