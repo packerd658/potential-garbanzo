@@ -817,6 +817,39 @@ function updateVision() {
 }
 setTimeout(updateVision, 1500);
 
+// ---------- his status for other screens: input_text.rocky_status ----------
+// e.g. "happy, sees you" / "hungry, bored, nobody at desk" / "asleep" / "gone away".
+// Plain ASCII so small displays (ESPHome fonts) can draw every character.
+const STATUS_ENTITY = "input_text.rocky_status";
+let statusReady = false, lastStatus = null;
+function rockyStatus() {
+  if (away) return "gone away";
+  if (isNight()) return "asleep";
+  const parts = [];
+  if (hunger.enabled && hunger.last && hunger.status !== "full") parts.push(hunger.status);
+  if (boredom.enabled && boredom.last && boredom.status !== "happy") parts.push(boredom.status);
+  if (!parts.length) parts.push("happy");
+  if (["hot", "critical"].includes(battery.status)) parts.push("too hot");
+  if (vision?.on && vision.stats.started) parts.push(vision.present ? "sees you" : "nobody at desk");
+  return parts.join(", ");
+}
+async function syncStatus() {
+  if (!ha.connected) { statusReady = false; return; }
+  if (!statusReady) {
+    let states;
+    try { states = await ha.getStates(); } catch { return; }
+    if (!states.some((s) => s.entity_id === STATUS_ENTITY)) {
+      try { await ha.send({ type: "input_text/create", name: "Rocky status", icon: "mdi:robot-happy", max: 100 }); } catch { return; }
+    }
+    statusReady = true;
+    lastStatus = null;
+  }
+  const s = rockyStatus();
+  if (s === lastStatus) return;
+  try { await ha.callService("input_text", "set_value", { entity_id: STATUS_ENTITY, value: s }); lastStatus = s; } catch {}
+}
+setInterval(syncStatus, 5000);
+
 ha.on("status", (s) => {
   setStatus(s);
   if (s === "connected") { findSatellite(); findTtsEngine(); hunger.connect().then(() => boredom.connect()).then(syncHome).then(() => battery.connect()); }

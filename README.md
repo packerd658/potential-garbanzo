@@ -325,6 +325,11 @@ actions:
 fires `rocky_poked` (`{count}`) for your own automations. See
 [`homeassistant/rocky_automations.yaml`](homeassistant/rocky_automations.yaml).
 
+**His status for other screens:** Rocky creates and keeps up to date a text helper,
+`input_text.rocky_status`, with a short plain-text summary such as `happy, sees you`,
+`hungry, bored, nobody at desk`, `asleep` or `gone away`. Show it on any dashboard, or on an
+ESPHome screen with a `homeassistant` text sensor. It only changes when his status changes.
+
 ## 5. Customise
 
 Edit `rocky/js/config.js`. The `reactions` list matches entity ids with globs
