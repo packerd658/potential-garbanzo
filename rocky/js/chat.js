@@ -51,7 +51,15 @@ function showStatus() {
   if (st === "auth_invalid") text = "Home Assistant rejected the token. Tap ⚙ to fix.";
   else if (st !== "connected") text = S.haUrl ? "Connecting to Home Assistant…" : "Not set up. Tap ⚙.";
   else if (!rockyStatus || rockyStatus === "unknown" || rockyStatus === "unavailable") text = "Rocky";
-  else text = "Rocky is " + rockyStatus.replace("nobody at desk", "alone at the desk").replace("sees you", "sees someone");
+  else if (rockyStatus === "gone away") text = "Rocky has gone away";
+  else {
+    // "hungry, bored, sees you" -> "Rocky is hungry and bored · someone at his desk"
+    const parts = rockyStatus.split(", ");
+    const where = { "sees you": "someone at his desk", "nobody at desk": "nobody at his desk" }[parts.at(-1)];
+    if (where) parts.pop();
+    const feel = parts.length > 1 ? parts.slice(0, -1).join(", ") + " and " + parts.at(-1) : parts[0] || "";
+    text = (feel ? "Rocky is " + feel : "Rocky") + (where ? " · " + where : "");
+  }
   $("statusText").textContent = text;
   document.documentElement.dataset.away = rockyStatus === "gone away" ? "yes" : "";
   baseMood = rockyStatus === "asleep" ? "sleepy"
