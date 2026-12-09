@@ -176,6 +176,14 @@ $("bar").addEventListener("submit", (e) => {
 // ---------- talking (microphone) ----------
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 let listening = false;
+// his wake sound (the chord he plays at the desk when the wake word wakes him);
+// returns how long to wait so the phone doesn't hear it as speech
+function wakeSound() {
+  if (!S.sound) return 0;
+  voice.unlock();
+  voice.chirp("listen");
+  return 250;
+}
 function micOn(on) {
   listening = on;
   $("mic").classList.toggle("on", on);
@@ -194,7 +202,7 @@ if (bridge) {
     if (listening) { bridge.stopListening(); return; }
     micOn(true);
     $("msg").value = "";
-    bridge.listen(navigator.language || "en-US");
+    setTimeout(() => bridge.listen(navigator.language || "en-US"), wakeSound());
   });
 } else if (SR) {
   $("mic").addEventListener("click", () => {
@@ -210,7 +218,7 @@ if (bridge) {
     };
     rec.onend = () => { micOn(false); if (final) { $("msg").value = ""; send(final); } };
     micOn(true);
-    try { rec.start(); } catch { micOn(false); }
+    setTimeout(() => { try { rec.start(); } catch { micOn(false); } }, wakeSound());
   });
 } else $("mic").hidden = true;
 
