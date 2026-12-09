@@ -13,4 +13,4 @@ dependencyResolutionManagement {
     }
 }
 rootProject.name = "RockyDeskBot"
-include(":app")
+include(":app", ":chat")

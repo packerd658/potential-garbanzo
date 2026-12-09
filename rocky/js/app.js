@@ -672,18 +672,24 @@ function listen() {
   try { rec.start(); } catch { setMood("idle"); }
 }
 
-async function handleUtterance(text) {
-  setMood("curious");
-  if (!ha.connected) { say("House brain not connected. I cannot do that.", "sad"); return; }
+// Ask HA's conversation agent; returns Rocky's reply and mood.
+async function askBrain(text) {
+  if (!ha.connected) return { reply: "House brain not connected. I cannot do that.", mood: "sad" };
   try {
     const res = await ha.converse(text, { language: S.language, agent_id: S.conversationAgent || undefined, conversation_id: conversationId });
     conversationId = res.conversation_id;
-    const reply = S.rockifyReplies ? rockify(res.speech) : res.speech || pick(LINES.noUnderstand);
-    say(reply, res.type === "error" ? "sad" : guessMood(reply));
-    if (/excited|amaz|great|awesome/i.test(reply)) body.wave(2);
+    const reply = res.speech ? (S.rockifyReplies ? rockify(res.speech) : res.speech) : pick(LINES.noUnderstand);
+    return { reply, mood: res.type === "error" ? "sad" : guessMood(reply) };
   } catch (e) {
-    say("House brain not answer. Problem, question?", "sad");
+    return { reply: "House brain not answer. Problem, question?", mood: "sad" };
   }
+}
+
+async function handleUtterance(text) {
+  setMood("curious");
+  const { reply, mood } = await askBrain(text);
+  say(reply, mood);
+  if (/excited|amaz|great|awesome/i.test(reply)) body.wave(2);
 }
 
 // ---------- Home Assistant ----------
@@ -885,6 +891,32 @@ ha.subscribe("rocky_say", (ev) => {
 });
 //   event: rocky_mood  data: { mood: "excited", seconds: 10 }
 ha.subscribe("rocky_mood", (ev) => setMood(ev.data?.mood || "idle", ev.data?.seconds || 6));
+
+// The Rocky Chat phone app talks to him:
+//   event: rocky_chat        data: { id, text }
+// and he answers (on the phone, and out loud at the desk):
+//   event: rocky_chat_reply  data: { id, text, mood, state: "ok" | "asleep" | "away" }
+const chatSeen = new Set();
+ha.subscribe("rocky_chat", async (ev) => {
+  const d = ev.data || {};
+  const text = String(d.text || "").trim().slice(0, 500);
+  if (!text || !d.id || chatSeen.has(d.id)) return;
+  chatSeen.add(d.id);
+  const answer = (t, mood, state = "ok") =>
+    ha.fireEvent("rocky_chat_reply", { id: d.id, text: t, mood, state }).catch(() => {});
+  if (away) return answer(pick(LINES.chatAway), "sad", "away");
+  if (isNight()) return answer(pick(LINES.chatAsleep), "sleepy", "asleep");
+  wakeFromSaver(); wakeQuietly(); lastActivity = Date.now();
+  const heard = $("heard");
+  heard.textContent = "📱 " + text;
+  heard.classList.add("show");
+  setTimeout(() => heard.classList.remove("show"), 4000);
+  setMood("curious");
+  const { reply, mood } = await askBrain(text);
+  answer(reply, mood);
+  say(reply, mood);
+  if (/excited|amaz|great|awesome/i.test(reply)) body.wave(2);
+});
 
 ha.subscribe("state_changed", (ev) => {
   // flipping "Rocky is home" in HA: on = call him back, off = send him away

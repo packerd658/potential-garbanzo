@@ -191,6 +191,24 @@ Settings → Apps → Rocky → Permissions → Camera, then restart Rocky. The 
 `rocky/js/config.js` (`cameraGreetAfterMinutes`, `cameraGoneSeconds`, `cameraSaverMinutes`).
 In Fully Kiosk (no APK) there's no camera feature.
 
+## Talk to Rocky from your phone (Rocky Chat)
+
+**Rocky Chat** is a separate Android app for your own phone (`android/chat`, built as
+`chat-release.apk`). It shows his face, and you can type or tap the microphone and talk.
+
+- **Where he answers:** Rocky answers in the chat, playing his chords on your phone, and says
+  the answer out loud at his desk too. He uses the same Home Assistant conversation agent as
+  when you talk to him at the desk, so he can also control your house.
+- **Under the chat:** a status line shows how he's doing (from `input_text.rocky_status`).
+- **When he's away or asleep:** if he has run away you get his note instead, and at night he
+  answers sleepily without waking up the desk.
+- **Setup:** the first time, enter your Home Assistant address and a long-lived access token.
+  To get a token in HA, open your profile → **Security** → **Long-lived access tokens**.
+- **How it works:** messages travel as Home Assistant events. The phone fires `rocky_chat`
+  (`{id, text}`) and Rocky replies with `rocky_chat_reply` (`{id, text, mood, state}`), so it
+  works anywhere your phone can reach Home Assistant. The same page also runs in a browser at
+  `rocky/chat.html`.
+
 ## If you neglect him, he leaves
 
 - **When he leaves:** if Rocky stays **starving for about 6 more awake hours**, or **very bored for

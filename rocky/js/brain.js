@@ -49,6 +49,9 @@ export const LINES = {
   seeMorning: ["Good morning, friend! I see you! Sleep good, question?", "Morning, friend! You are here. Good start of day, very."],
   seeHungry: ["Friend! You are here! I am hungry, question?", "I see you! You bring food, question?"],
   seeBored: ["Friend! You are here! We play, question?", "I see you! Finally! Game time, question?"],
+  // Rocky Chat phone app
+  chatAsleep: ["Zzz... Is night, friend. I sleep now. Talk tomorrow, question?", "Mmm... sleeping. Tomorrow, friend. Zzz."],
+  chatAway: ["Rocky is not at his desk. He left a note: \"Nobody feed me. Nobody play. I go find better friend.\" Leave food and a toy to bring him back."],
   notHungry: ["I am full already, but thank you, friend.", "Is nice, but tummy is full. Maybe later.", "Thank you! I save for later."],
 };
 

@@ -1,0 +1,7 @@
+<resources>
+    <style name="Theme.RockyChat" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/rock_bg</item>
+        <item name="android:statusBarColor">@color/rock_bg</item>
+        <item name="android:navigationBarColor">@color/rock_bg</item>
+    </style>
+</resources>

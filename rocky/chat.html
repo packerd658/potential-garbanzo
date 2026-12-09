@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en" data-style="eyes">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+  <meta name="theme-color" content="#000000">
+  <title>Rocky Chat</title>
+  <link rel="icon" href="icon.svg">
+  <link rel="stylesheet" href="chat.css">
+</head>
+<body>
+  <header id="top">
+    <div id="face" aria-label="Rocky's face. Tap to poke him."></div>
+    <div id="statusRow">
+      <span id="dot" data-state="connecting"></span>
+      <span id="statusText">Connecting…</span>
+      <button id="gear" aria-label="Settings">⚙</button>
+    </div>
+  </header>
+
+  <main id="log" aria-live="polite"></main>
+
+  <form id="bar" autocomplete="off">
+    <button id="mic" type="button" aria-label="Talk">🎤</button>
+    <input id="msg" type="text" placeholder="Say something to Rocky…" enterkeyhint="send" maxlength="500">
+    <button id="send" type="submit" aria-label="Send">➤</button>
+  </form>
+
+  <dialog id="setup">
+    <form method="dialog" id="setupForm">
+      <h2>Connect to Home Assistant</h2>
+      <p class="help">Rocky Chat talks to Rocky through your Home Assistant.</p>
+      <label>Home Assistant address
+        <input id="sUrl" type="url" placeholder="http://192.168.1.50:8123" spellcheck="false" autocapitalize="off">
+      </label>
+      <label>Long-lived access token
+        <textarea id="sToken" rows="3" spellcheck="false" autocapitalize="off" placeholder="Paste the token here"></textarea>
+      </label>
+      <p class="help">To get a token: in the Home Assistant app tap your name (bottom left) →
+        <b>Security</b> → <b>Long-lived access tokens</b> → <b>Create token</b>, name it
+        "Rocky Chat", copy it and paste it above.</p>
+      <label class="row"><input id="sSound" type="checkbox" checked> Play Rocky's chord voice</label>
+      <div id="sResult" hidden></div>
+      <div class="buttons">
+        <button id="sCancel" type="button">Cancel</button>
+        <button id="sSave" type="button" class="primary">Test and save</button>
+      </div>
+      <button id="sClear" type="button" class="link">Clear chat history</button>
+    </form>
+  </dialog>
+
+  <script type="module" src="js/chat.js"></script>
+</body>
+</html>

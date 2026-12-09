@@ -132,8 +132,15 @@ export class HomeAssistant {
   _subscribe(r) {
     const id = this.id;
     this.subs.set(id, r.cb);
-    return this.send({ type: "subscribe_events", ...(r.event_type ? { event_type: r.event_type } : {}) })
+    return this.send(r.msg || { type: "subscribe_events", ...(r.event_type ? { event_type: r.event_type } : {}) })
       .catch((e) => { this.subs.delete(id); console.warn("subscribe failed", r.event_type, e); });
+  }
+
+  // Any subscription message (e.g. subscribe_trigger); also renewed after reconnecting.
+  subscribeMessage(msg, cb) {
+    const r = { msg, cb };
+    this.subRequests.push(r);
+    if (this.connected) this._subscribe(r);
   }
 
   subscribe(event_type, cb) {
