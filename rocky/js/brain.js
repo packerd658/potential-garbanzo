@@ -5,6 +5,7 @@ export const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
 export const LINES = {
   wake: ["I am awake. Good morning, friend!", "Sleep done. Ready for science!", "Hello hello! I am here."],
   poke: ["Ha! That tickle.", "Yes, friend? I am here.", "Poke poke. You want something, question?", "Hello!", "Careful. Shell is strong, but I have feelings."],
+  pokeAsleep: ["Zzz… mmm… five more minute, friend.", "Is night. Rocky sleep. Poke tomorrow, question?", "Mmf. Sleeping, friend. Shh."],
   pokeMany: ["Too much poke! Stop stop!", "Okay okay, I am awake, very much."],
   idle: [
     "I am thinking about physics.",
@@ -49,6 +50,21 @@ export const LINES = {
   seeMorning: ["Good morning, friend! I see you! Sleep good, question?", "Morning, friend! You are here. Good start of day, very."],
   seeHungry: ["Friend! You are here! I am hungry, question?", "I see you! You bring food, question?"],
   seeBored: ["Friend! You are here! We play, question?", "I see you! Finally! Game time, question?"],
+  // kind (and unkind) words: answered by Rocky himself, not the house brain
+  likeYou: ["I like you too, friend! Very much!", "Aww. I like you also! You are good human.", "You like Rocky? Rocky like you! Amaze!"],
+  loveYou: ["I love you too, friend! Fist my bump!", "Love you also! You are best human, best!", "Aww! Rocky heart is warm. Love you, friend!"],
+  compliment: ["Thank you! You are nice also, friend.", "Ha! I know. But thank you, friend!", "Aww. You make Rocky happy, happy, happy!"],
+  bestFriend: ["You are my best friend too! Best, best!", "Friend! Best friend! Yes yes yes!"],
+  missYou: ["I miss you too, friend! Good you are here.", "You are back! Rocky is happy now."],
+  hug: ["Hug! I have no arms that reach, but… hug!", "Squeeze! Rocky give you big hug, friend."],
+  thanks: ["You are welcome, friend!", "Any time, friend. Rocky happy to help."],
+  goodRocky: ["Yes! Rocky is good! Thank you, friend.", "Good Rocky! Ha! I like this."],
+  mean: ["Oh. That make Rocky sad.", "Why you say this, friend? Rocky try his best.", "Ouch. Words hurt more than fall from desk."],
+  // knocked off his stand
+  dropped: ["Ow! I fall down! Help, friend!", "Ouch! Floor is very hard. Pick me up, question?", "Aaah! Rocky fall! Shell is okay, but pride hurt."],
+  caught: ["Whoa! You catch me! Good hands, friend!", "Phew! Almost fall. Thank you."],
+  stillDown: ["Still on floor, friend. Pick me up, question?", "Is dark down here. Help Rocky up, please."],
+  pickedUp: ["Thank you, friend! Is better up here.", "Ahh, back on my stand. Good good.", "Up again! Rocky is fine. Little dizzy."],
   // Rocky Chat phone app
   chatAsleep: ["Zzz... Is night, friend. I sleep now. Talk tomorrow, question?", "Mmm... sleeping. Tomorrow, friend. Zzz."],
   chatAway: ["Rocky is not at his desk. He left a note: \"Nobody feed me. Nobody play. I go find better friend.\" Leave food and a toy to bring him back."],
@@ -97,6 +113,31 @@ const SWAPS = [
   [/\bvery very\s+(\w+)(?=[.,!?]|$)/gi, "$1, very very"],
   [/\bvery\s+(\w+)(?=[.,!?]|$)/gi, "$1, very"],
 ];
+
+// "I like you", "you're the best", "love you rocky!" -> Rocky answers himself.
+// Only short, standalone phrases, so "I'd like you to turn on the light" still
+// goes to the house brain. Returns { kind, reply, mood, love } or null.
+const KIND_WORDS = [
+  ["mean", /\b(i (really |kind of |kinda )?(hate|dislike|don'?t like) (you|u)|you(?:'?re| are| r) (so |really |very )?(stupid|dumb|annoying|useless|ugly|bad|the worst|boring|mean)|shut up|go away)\b/, "sad"],
+  ["loveYou", /\b(i (really |just |do )?(love|adore) (you|u)|love (you|u|ya)|luv (you|u))\b/, "excited"],
+  ["bestFriend", /\b(you(?:'?re| are| r) my (best )?(friend|buddy|bestie|pal)|best friends?)\b/, "excited"],
+  ["likeYou", /\b(i (really |just |do )?like (you|u)|i like rocky|i think you(?:'?re| are) (great|cool|nice))\b/, "happy"],
+  ["missYou", /\b(i (really |have )?miss(ed)? (you|u))\b/, "happy"],
+  ["hug", /\b(hugs?|give (me|you) a hug|i('?ll)? hug you)\b/, "happy"],
+  ["goodRocky", /\b(good (boy|job|rocky|robot|buddy)|well done|you did (it|great|good))\b/, "happy"],
+  ["thanks", /^(thank you|thanks)( so much| very much)?( rocky)?$/, "happy"],
+  ["compliment", /\b(you(?:'?re| are| r)( so)? (so |really |very |the )?(best|awesome|amazing|cute|adorable|great|cool|sweet|smart|clever|funny|nice|kind|wonderful|lovely|good)|you rock)\b/, "happy"],
+];
+export function kindWords(text) {
+  const t = String(text || "").toLowerCase().replace(/[’`]/g, "'").replace(/[^a-z' ]+/g, " ").replace(/\s+/g, " ").trim();
+  if (!t || t.split(" ").length > 9) return null;
+  // a request ("I'd like you to…", "can you…") isn't a feeling
+  if (/\b(to|turn|set|play|switch|open|close|what|when|where|how|why|can|could|would|will|please)\b/.test(t)) return null;
+  for (const [kind, re, mood] of KIND_WORDS) {
+    if (re.test(t)) return { kind, reply: pick(LINES[kind]), mood, love: kind !== "mean" };
+  }
+  return null;
+}
 
 export function rockify(text) {
   if (!text || !text.trim()) return pick(LINES.noUnderstand);

@@ -96,6 +96,20 @@ or the **phone's TTS engine**. If HA's TTS can't be reached, he falls back to th
 Example: *"Sure, I have turned on the kitchen light."* becomes *"Yes yes. I have turned on kitchen
 light. I am good engineer."*
 
+**Kind words.** Short phrases like "I like you", "love you", "you're the best",
+"good job Rocky", "I missed you" or "hug" are answered by Rocky himself (with floating hearts),
+not by the house brain. Mean words make him sad. Requests ("I'd like you to turn on the light")
+still go to Home Assistant as usual.
+
+**Knocked off his stand.** The Android app reads the phone's motion sensor. If he falls he
+yelps, complains if he's left lying on the floor, and thanks you when you stand him back up.
+Home Assistant gets `rocky_dropped` (`{hard, flat}`) and `rocky_picked_up` events. Turn it off
+in Settings → "React when he gets knocked off his stand".
+
+**The TV waking him.** Voices on TV can sound like his wake word. While the camera is on, he
+ignores the wake word if he hasn't seen anyone for 30 seconds (Settings → "Only answer the wake
+word when he can see someone").
+
 For real conversation (jokes, opinions, follow-up questions), use an LLM conversation agent
 with [`homeassistant/rocky_prompt.md`](homeassistant/rocky_prompt.md) and untick the
 rewrite option.
@@ -202,8 +216,15 @@ In Fully Kiosk (no APK) there's no camera feature.
 - **Under the chat:** a status line shows how he's doing (from `input_text.rocky_status`).
 - **When he's away or asleep:** if he has run away you get his note instead, and at night he
   answers sleepily without waking up the desk.
+- **Poke him:** tap his face in the app. He wiggles and squeaks on your phone, and Rocky at
+  the desk reacts too (`rocky_chat_poke` / `rocky_chat_poke_reply`). Whatever he says back
+  appears in a bubble under his face.
 - **Setup:** the first time, enter your Home Assistant address and a long-lived access token.
   To get a token in HA, open your profile → **Security** → **Long-lived access tokens**.
+- **Home and away addresses:** you can enter a *home* address (internal) and an optional *away*
+  address (external, e.g. Tailscale or Nabu Casa). Rocky Chat tries the home one first and
+  switches to the away one when it can't be reached; the status line then says
+  "via away address".
 - **How it works:** messages travel as Home Assistant events. The phone fires `rocky_chat`
   (`{id, text}`) and Rocky replies with `rocky_chat_reply` (`{id, text, mood, state}`), so it
   works anywhere your phone can reach Home Assistant. The same page also runs in a browser at

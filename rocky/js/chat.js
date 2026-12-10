@@ -17,7 +17,7 @@ const bridge = window.RockyChat || null; // Android app: speech recognition
 // ---------- settings + history ----------
 const STORE = "rockychat.settings", HISTORY = "rockychat.history";
 const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
-const S = { haUrl: "", token: "", sound: true, ...load(STORE, {}) };
+const S = { haUrl: "", haUrlAway: "", token: "", sound: true, ...load(STORE, {}) };
 const saveSettings = () => { try { localStorage.setItem(STORE, JSON.stringify(S)); } catch {} };
 let history = load(HISTORY, []);
 const saveHistory = () => { try { localStorage.setItem(HISTORY, JSON.stringify(history.slice(-80))); } catch {} };
@@ -35,11 +35,34 @@ function setMood(m, holdSec = 0) {
   moodTimer = holdSec ? setTimeout(() => { moodTimer = null; face.setMood(baseMood); }, holdSec * 1000) : null;
 }
 document.addEventListener("pointerdown", () => voice.unlock(), { capture: true });
+// Poking his face: he squeaks and wiggles here, and Rocky at the desk reacts and
+// may say something back (rocky_chat_poke / rocky_chat_poke_reply).
+const pokes = new Set();
+let sayTimer, lastPokeSent = 0;
+function showSay(text, sec = 4) {
+  clearTimeout(sayTimer);
+  $("say").textContent = text;
+  $("say").classList.toggle("show", !!text);
+  if (text) sayTimer = setTimeout(() => $("say").classList.remove("show"), sec * 1000);
+}
 $("face").addEventListener("pointerdown", (e) => {
-  face.poke();
+  if (rockyStatus === "gone away") {
+    setMood("sad", 3);
+    showSay("Rocky isn't home. Press Feed and Play in Home Assistant.");
+    return;
+  }
   const r = $("face").getBoundingClientRect();
   face.lookAt(((e.clientX - r.left) / r.width) * 2 - 1, ((e.clientY - r.top) / r.height) * 2 - 1);
-  if (S.sound) { voice.unlock(); voice.chirp("happy"); }
+  face.poke();
+  if (rockyStatus === "asleep") setMood("sleepy", 3);
+  else { face.wave(0.8); setMood("happy", 2.5); if (S.sound) { voice.unlock(); voice.chirp("poke"); } }
+  // don't flood Home Assistant when tapping fast
+  if (!ha.connected || Date.now() - lastPokeSent < 400) return;
+  lastPokeSent = Date.now();
+  const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  pokes.add(id);
+  setTimeout(() => pokes.delete(id), 15000);
+  ha.fireEvent("rocky_chat_poke", { id }).catch(() => {});
 });
 
 // ---------- Rocky's status (input_text.rocky_status) ----------
@@ -60,6 +83,7 @@ function showStatus() {
     const feel = parts.length > 1 ? parts.slice(0, -1).join(", ") + " and " + parts.at(-1) : parts[0] || "";
     text = (feel ? "Rocky is " + feel : "Rocky") + (where ? " · " + where : "");
   }
+  if (st === "connected" && ha.urls?.length > 1 && ha.urlIndex > 0) text += " · via away address";
   $("statusText").textContent = text;
   document.documentElement.dataset.away = rockyStatus === "gone away" ? "yes" : "";
   baseMood = rockyStatus === "asleep" ? "sleepy"
@@ -128,6 +152,32 @@ ha.subscribeMessage({ type: "subscribe_entities", entity_ids: [STATUS_ENTITY] },
   showStatus();
 });
 
+// floating hearts over his face when you say something kind
+function hearts(n = 7) {
+  const marks = ["💛", "💖", "💗", "🧡"];
+  for (let i = 0; i < n; i++) {
+    const h = document.createElement("div");
+    h.className = "heart";
+    h.textContent = marks[Math.floor(Math.random() * marks.length)];
+    h.style.left = 15 + Math.random() * 70 + "%";
+    h.style.animationDelay = i * 0.15 + "s";
+    h.style.fontSize = 20 + Math.random() * 18 + "px";
+    $("top").appendChild(h);
+    setTimeout(() => h.remove(), 3000 + i * 150);
+  }
+}
+
+ha.subscribe("rocky_chat_poke_reply", (ev) => {
+  const d = ev.data || {};
+  if (!pokes.delete(d.id)) return;
+  if (d.state === "away") { setMood("sad", 3); showSay("Rocky isn't home. Press Feed and Play in Home Assistant."); return; }
+  if (!d.text) return;
+  showSay(String(d.text), 4.5);
+  setMood(d.mood || "happy", 4);
+  if (d.mood === "excited") face.wave(2);
+  if (S.sound && d.state !== "asleep") voice.chords(String(d.text), d.mood || "happy");
+});
+
 ha.subscribe("rocky_chat_reply", (ev) => {
   const d = ev.data || {};
   if (!pending.has(d.id)) return; // someone else's message, or already answered
@@ -138,7 +188,8 @@ ha.subscribe("rocky_chat_reply", (ev) => {
   const away = d.state === "away";
   add(away ? "note" : "rocky", text, away ? { away: true, keep: true } : {}, !away);
   setMood(d.mood || "happy", 5);
-  if (/excited|amaz|great|awesome/i.test(text)) face.wave(2);
+  if (d.love) { hearts(); face.wave(2.5); }
+  else if (/excited|amaz|great|awesome/i.test(text)) face.wave(2);
   if (S.sound && !away) voice.chords(text, d.mood || "happy");
 });
 
@@ -226,6 +277,7 @@ if (bridge) {
 const dlg = $("setup");
 function openSetup() {
   $("sUrl").value = S.haUrl;
+  $("sUrlAway").value = S.haUrlAway || "";
   $("sToken").value = S.token;
   $("sSound").checked = S.sound;
   $("sResult").hidden = true;
@@ -240,17 +292,20 @@ $("sClear").addEventListener("click", () => {
 });
 $("sSave").addEventListener("click", async () => {
   const url = normalizeUrl($("sUrl").value), token = cleanToken($("sToken").value);
+  const away = normalizeUrl($("sUrlAway").value);
   const res = $("sResult");
   res.hidden = false; res.className = ""; res.textContent = "Testing…";
-  const r = await testConnection(url, token);
-  res.className = r.ok ? "ok" : "bad";
-  res.textContent = r.msg;
+  const [r, ra] = await Promise.all([testConnection(url, token), away ? testConnection(away, token) : null]);
   S.sound = $("sSound").checked;
-  if (!r.ok) { saveSettings(); return; }
-  const changed = url !== S.haUrl || token !== S.token;
-  Object.assign(S, { haUrl: url, token });
+  const ok = r.ok || (ra && ra.ok);
+  res.className = ok ? "ok" : "bad";
+  res.textContent = ra ? `Home: ${r.msg}
+Away: ${ra.msg}` : r.msg;
+  if (!ok) { saveSettings(); return; }
+  const changed = url !== S.haUrl || away !== (S.haUrlAway || "") || token !== S.token;
+  Object.assign(S, { haUrl: url, haUrlAway: away, token });
   saveSettings();
-  setTimeout(() => dlg.close(), 900);
+  setTimeout(() => dlg.close(), r.ok && (!ra || ra.ok) ? 900 : 4000);
   if (changed) location.reload();
 });
 
@@ -258,5 +313,8 @@ $("sSave").addEventListener("click", async () => {
 window.rockyBack = () => { if (dlg.open) { dlg.close(); return true; } return false; };
 
 showStatus();
-if (S.haUrl && S.token) ha.connect(S.haUrl, S.token);
+if (S.haUrl && S.token) ha.connect([S.haUrl, S.haUrlAway], S.token);
 else setTimeout(openSetup, 300);
+// Switching between Wi-Fi and mobile data: try again straight away.
+addEventListener("online", () => ha.reconnectNow());
+document.addEventListener("visibilitychange", () => { if (!document.hidden) ha.reconnectNow(); });

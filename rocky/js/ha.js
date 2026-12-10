@@ -63,28 +63,59 @@ export class HomeAssistant {
   on(evt, cb) { (this.listeners[evt] = this.listeners[evt] || []).push(cb); }
   emit(evt, ...a) { (this.listeners[evt] || []).forEach((cb) => cb(...a)); }
 
+  // baseUrl may be one address or a list (e.g. [home, away]). Each failed
+  // attempt moves on to the next address; after losing a working connection
+  // it starts again from the first one.
   connect(baseUrl, token) {
-    this.baseUrl = normalizeUrl(baseUrl) || location.origin;
+    const list = (Array.isArray(baseUrl) ? baseUrl : [baseUrl]).map(normalizeUrl).filter(Boolean);
+    this.urls = [...new Set(list)];
+    if (!this.urls.length) this.urls = [location.origin];
+    this.urlIndex = 0;
+    this.baseUrl = this.urls[0];
     this.token = cleanToken(token);
     this._open();
   }
 
   _open() {
+    this.baseUrl = this.urls[this.urlIndex];
     const url = this.baseUrl.replace(/^http/, "ws") + "/api/websocket";
     let ws;
-    try { ws = new WebSocket(url); } catch (e) { return this._retry(); }
+    try { ws = new WebSocket(url); } catch (e) { return this._failed(); }
     this.ws = ws;
+    // An address that can't be reached can hang for a long time; give up after
+    // a while so the other address gets a turn.
+    clearTimeout(this._ct);
+    if (this.urls.length > 1) this._ct = setTimeout(() => { if (!this.connected && this.ws === ws) ws.close(); }, this.connectTimeoutMs || 7000);
     ws.onmessage = (m) => this._handle(JSON.parse(m.data));
     ws.onclose = () => {
+      clearTimeout(this._ct);
+      if (this.ws !== ws) return;
       const was = this.connected;
       this.connected = false;
       this.pending.forEach(({ reject }) => reject(new Error("disconnected")));
       this.pending.clear();
       this.subs.clear();
-      if (was) this.emit("status", "disconnected");
-      this._retry();
+      if (was) { this.emit("status", "disconnected"); this.urlIndex = 0; this._retry(); }
+      else this._failed();
     };
     ws.onerror = () => {};
+  }
+
+  // This address didn't work: try the next one straight away, and only wait
+  // (longer each time) once every address has been tried.
+  _failed() {
+    this.urlIndex = (this.urlIndex + 1) % this.urls.length;
+    if (this.urlIndex !== 0) { clearTimeout(this._t); this._t = setTimeout(() => this._open(), 200); return; }
+    this._retry();
+  }
+
+  // Try again right now (e.g. the phone just switched networks), home address first.
+  reconnectNow() {
+    if (this.connected || !this.urls) return;
+    clearTimeout(this._t);
+    if (this.ws) { this.ws.onclose = null; try { this.ws.close(); } catch {} }
+    this.urlIndex = 0; this.backoff = 1000;
+    this._open();
   }
 
   _retry() {
@@ -97,6 +128,7 @@ export class HomeAssistant {
     if (msg.type === "auth_required") {
       this.ws.send(JSON.stringify({ type: "auth", access_token: this.token }));
     } else if (msg.type === "auth_ok") {
+      clearTimeout(this._ct);
       this.connected = true;
       this.backoff = 1000;
       this.id = 1;

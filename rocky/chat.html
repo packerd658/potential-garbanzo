@@ -11,6 +11,7 @@
 <body>
   <header id="top">
     <div id="face" aria-label="Rocky's face. Tap to poke him."></div>
+    <div id="say" aria-live="polite"></div>
     <div id="statusRow">
       <span id="dot" data-state="connecting"></span>
       <span id="statusText">Connecting…</span>
@@ -30,9 +31,14 @@
     <form method="dialog" id="setupForm">
       <h2>Connect to Home Assistant</h2>
       <p class="help">Rocky Chat talks to Rocky through your Home Assistant.</p>
-      <label>Home Assistant address
+      <label>Home address (internal)
         <input id="sUrl" type="url" placeholder="http://192.168.1.50:8123" spellcheck="false" autocapitalize="off">
       </label>
+      <label>Away address (external, optional)
+        <input id="sUrlAway" type="url" placeholder="https://homeassistant.your-tailnet.ts.net" spellcheck="false" autocapitalize="off">
+      </label>
+      <p class="help">Rocky Chat tries the home address first and switches to the away address
+        (for example your Tailscale or Nabu Casa address) when the home one can't be reached.</p>
       <label>Long-lived access token
         <textarea id="sToken" rows="3" spellcheck="false" autocapitalize="off" placeholder="Paste the token here"></textarea>
       </label>

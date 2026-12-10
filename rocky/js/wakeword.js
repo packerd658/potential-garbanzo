@@ -17,7 +17,7 @@ const b64ToBytes = (b64) => {
 
 export class WakeWord {
   /**
-   * cb: { onWake(), onHeard(text), onReply({text, audioUrl, error}), onError(code, message), onState(state) }
+   * cb: { onWake() (return false to ignore this wake-up), onQuiet() (woke but nothing came of it), onHeard(text), onReply({text, audioUrl, error}), onError(code, message), onState(state) }
    */
   constructor(ha, settings, cb) {
     this.ha = ha;
@@ -31,7 +31,7 @@ export class WakeWord {
     this.failures = 0;
     this.conversationId = undefined;
     // live diagnostics shown in Settings
-    this.stats = { runs: 0, chunks: 0, level: 0, last: "", error: "", wakes: 0, phase: "not started", log: [] };
+    this.stats = { runs: 0, chunks: 0, level: 0, last: "", error: "", wakes: 0, ignored: 0, phase: "not started", log: [] };
     window.__rockyMic = (b64) => this._audio(b64);
   }
 
@@ -92,6 +92,7 @@ export class WakeWord {
     this.pendingStage = null;
 
     let reply = { text: "", audioUrl: null, error: null };
+    let woke = startStage !== "wake_word";
     const payload = {
       start_stage: startStage,
       // when Rocky rewrites replies in his own words he synthesises them himself
@@ -119,7 +120,20 @@ export class WakeWord {
           this._phase(this.streaming ? (startStage === "wake_word" ? "listening for the wake word" : "listening to you") : "HA gave no audio channel");
           break;
         case "wake_word-end":
-          if (d.wake_word_output && Object.keys(d.wake_word_output).length) { this.failures = 0; this.stats.wakes++; this.cb.onWake?.(); }
+          if (d.wake_word_output && Object.keys(d.wake_word_output).length) {
+            this.failures = 0;
+            if (this.cb.onWake?.() === false) {
+              // e.g. nobody at the desk: probably the TV. Drop this round and keep listening.
+              this.stats.ignored++;
+              this._log("wake word ignored");
+              this._finishRun(true);
+              this._phase("listening for the wake word");
+              this._retry = setTimeout(() => this._next(), 300);
+              return;
+            }
+            this.stats.wakes++;
+            woke = true;
+          }
           break;
         case "stt-vad-end":
         case "stt-end":
@@ -144,7 +158,10 @@ export class WakeWord {
           this._phase("finished one round; starting the next");
           if (reply.text || reply.audioUrl) {
             this.cb.onReply?.(reply); // app calls pause(false) when done speaking
-          } else if (this.running) {
+            return;
+          }
+          if (woke) this.cb.onQuiet?.();
+          if (this.running) {
             this._retry = setTimeout(() => this._next(), this.failures ? Math.min(30000, 1000 * 2 ** this.failures) : 200);
           }
           break;

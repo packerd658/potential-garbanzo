@@ -41,6 +41,7 @@ class RockyBridge(private val activity: MainActivity, private val web: WebView) 
     @Volatile private var micOn = false
 
     private val camera = RockyCamera(activity) { json -> sendJson(json) }
+    private val motion = RockyMotion(activity) { json -> sendJson(json) }
     private var pendingCamMode: String? = null
 
     private var tts: TextToSpeech? = null
@@ -226,8 +227,17 @@ class RockyBridge(private val activity: MainActivity, private val web: WebView) 
         if (granted) camera.start(mode) else emit("camera", "type" to "denied")
     }
 
-    fun onPause() = camera.suspend()
-    fun onResume() = camera.resume()
+    fun onPause() { camera.suspend(); motion.suspend() }
+    fun onResume() { camera.resume(); motion.resume() }
+
+    // ---------- motion (knocked off the stand) ----------
+
+    /** Starts sending accelerometer readings as {kind:"motion"}; false if the phone has none. */
+    @JavascriptInterface
+    fun startMotion(): Boolean { main.post { motion.start() }; return motion.available }
+
+    @JavascriptInterface
+    fun stopMotion() { main.post { motion.stop() } }
 
     // ---------- speech out ----------
 
@@ -342,6 +352,7 @@ class RockyBridge(private val activity: MainActivity, private val web: WebView) 
     fun shutdown() {
         stopMic()
         camera.shutdown()
+        motion.stop()
         recognizer?.destroy()
         tts?.shutdown()
     }

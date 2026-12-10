@@ -3,13 +3,14 @@ import { HomeAssistant, normalizeUrl, testConnection, cleanToken } from "./ha.js
 import { Voice } from "./voice.js";
 import { Body } from "./body.js";
 import { Face } from "./face.js";
-import { LINES, pick, rockify, guessMood, Reactions } from "./brain.js";
+import { LINES, pick, rockify, guessMood, Reactions, kindWords } from "./brain.js";
 import { native, onNative } from "./native.js";
 import { WakeWord } from "./wakeword.js";
 import { playRockyVoice } from "./rockyvoice.js";
 import { Need } from "./needs.js";
 import { BatteryMonitor } from "./battery.js";
 import { Vision } from "./vision.js";
+import { DropWatch } from "./drop.js";
 
 // ---------- settings ----------
 const STORE = "rocky.settings";
@@ -585,11 +586,14 @@ function poke() {
   pokeCount++;
   setTimeout(() => pokeCount--, 8000);
   if (ha.connected) ha.fireEvent("rocky_poked", { count: pokeCount }).catch(() => {});
-  if (pokeCount >= 5) say(pick(LINES.pokeMany), "excited");
-  else if (hunger.isNeedy() && Math.random() < 0.6) { voice.growl(); say(pick(LINES.hungry), "hungry"); }
-  else if (boredom.isNeedy() && Math.random() < 0.5) say(pick(LINES.pokeBored), "curious");
-  else if (Math.random() < 0.45) say(pick(LINES.poke), "happy");
+  let line = null;
+  if (pokeCount >= 5) line = [pick(LINES.pokeMany), "excited"];
+  else if (hunger.isNeedy() && Math.random() < 0.6) { voice.growl(); line = [pick(LINES.hungry), "hungry"]; }
+  else if (boredom.isNeedy() && Math.random() < 0.5) line = [pick(LINES.pokeBored), "curious"];
+  else if (Math.random() < 0.45) line = [pick(LINES.poke), "happy"];
+  if (line) say(line[0], line[1]);
   else { setMood("happy", 2); body.wave(1.5); }
+  return { text: line ? line[0] : "", mood: line ? line[1] : "happy" };
 }
 
 // double tap: time + weather
@@ -673,7 +677,27 @@ function listen() {
 }
 
 // Ask HA's conversation agent; returns Rocky's reply and mood.
+// floating hearts when someone says something kind
+function hearts(n = 6) {
+  for (let i = 0; i < n; i++) {
+    const h = document.createElement("div");
+    h.className = "heart";
+    h.textContent = pick(["💛", "💖", "💗", "🧡"]);
+    h.style.left = 20 + Math.random() * 60 + "%";
+    h.style.animationDelay = i * 0.18 + "s";
+    h.style.fontSize = 28 + Math.random() * 30 + "px";
+    document.body.appendChild(h);
+    setTimeout(() => h.remove(), 3500 + i * 180);
+  }
+}
+function feelKind(k) {
+  if (k.love) { hearts(k.kind === "loveYou" || k.kind === "bestFriend" ? 9 : 6); body.wave(2.5); }
+}
+
 async function askBrain(text) {
+  // "I like you" and friends: Rocky answers these himself
+  const k = kindWords(text);
+  if (k) { feelKind(k); return { reply: k.reply, mood: k.mood, love: k.love }; }
   if (!ha.connected) return { reply: "House brain not connected. I cannot do that.", mood: "sad" };
   try {
     const res = await ha.converse(text, { language: S.language, agent_id: S.conversationAgent || undefined, conversation_id: conversationId });
@@ -743,8 +767,12 @@ function onSatelliteState(st) {
 }
 
 // ---------- wake word (Android app: phone mic -> HA Assist pipeline) ----------
+let lastHeard = "";
 const ears = native && native.startMic && S.wakeWord && !demo ? new WakeWord(ha, S, {
   onWake() {
+    // TV voices can sound like his wake word. If his camera hasn't seen anyone
+    // for a while, nobody is talking to him.
+    if (S.wakeNeedsSomeone !== false && vision?.on && vision.stats.started && !vision.present && vision.absentMs() > 30000) return false;
     wakeFromSaver();
     wakeQuietly();
     lastActivity = Date.now();
@@ -753,12 +781,21 @@ const ears = native && native.startMic && S.wakeWord && !demo ? new WakeWord(ha,
     $("heard").classList.add("show");
     $("heard").textContent = "…";
   },
+  onQuiet() {
+    // woke up but heard nothing: settle back down
+    $("heard").classList.remove("show");
+    if (body.mood === "listening") setMood(baseMood());
+  },
   onHeard(text) {
+    lastHeard = text || "";
     $("heard").textContent = text || "…";
     setTimeout(() => $("heard").classList.remove("show"), 2500);
     setMood(text ? "curious" : "idle");
   },
   onReply({ text, audioUrl, error }) {
+    const k = kindWords(lastHeard);
+    lastHeard = "";
+    if (k) { feelKind(k); return say(k.reply, k.mood); }
     const mood = error ? "sad" : guessMood(text || "");
     if (audioUrl && !S.rockifyReplies) say(text || "…", mood, { audioUrl });
     else say(S.rockifyReplies ? rockify(text) : text || pick(LINES.noUnderstand), mood);
@@ -902,8 +939,8 @@ ha.subscribe("rocky_chat", async (ev) => {
   const text = String(d.text || "").trim().slice(0, 500);
   if (!text || !d.id || chatSeen.has(d.id)) return;
   chatSeen.add(d.id);
-  const answer = (t, mood, state = "ok") =>
-    ha.fireEvent("rocky_chat_reply", { id: d.id, text: t, mood, state }).catch(() => {});
+  const answer = (t, mood, state = "ok", love = false) =>
+    ha.fireEvent("rocky_chat_reply", { id: d.id, text: t, mood, state, love }).catch(() => {});
   if (away) return answer(pick(LINES.chatAway), "sad", "away");
   if (isNight()) return answer(pick(LINES.chatAsleep), "sleepy", "asleep");
   wakeFromSaver(); wakeQuietly(); lastActivity = Date.now();
@@ -912,10 +949,30 @@ ha.subscribe("rocky_chat", async (ev) => {
   heard.classList.add("show");
   setTimeout(() => heard.classList.remove("show"), 4000);
   setMood("curious");
-  const { reply, mood } = await askBrain(text);
-  answer(reply, mood);
+  const { reply, mood, love } = await askBrain(text);
+  answer(reply, mood, "ok", !!love);
   say(reply, mood);
   if (/excited|amaz|great|awesome/i.test(reply)) body.wave(2);
+});
+
+// Poking his face in Rocky Chat: he reacts here and tells the phone what he said.
+//   event: rocky_chat_poke        data: { id }
+//   event: rocky_chat_poke_reply  data: { id, text, mood, state: "ok" | "asleep" | "away" }
+ha.subscribe("rocky_chat_poke", (ev) => {
+  const d = ev.data || {};
+  if (!d.id || chatSeen.has(d.id)) return;
+  chatSeen.add(d.id);
+  const answer = (text, mood, state = "ok") =>
+    ha.fireEvent("rocky_chat_poke_reply", { id: d.id, text, mood, state }).catch(() => {});
+  if (away) return answer("", "sad", "away");
+  if (isNight()) return answer(pick(LINES.pokeAsleep), "sleepy", "asleep");
+  wakeFromSaver(); wakeQuietly(); lastActivity = Date.now();
+  const heard = $("heard");
+  heard.textContent = "📱 poke!";
+  heard.classList.add("show");
+  setTimeout(() => heard.classList.remove("show"), 2000);
+  const r = poke();
+  answer(r.text, r.mood);
 });
 
 ha.subscribe("state_changed", (ev) => {
@@ -990,6 +1047,10 @@ function openSettings() {
   $("sWake").checked = !!S.wakeWord;
   showWakeDiag();
   $("camRow").hidden = $("camOpts").hidden = !vision;
+  $("wakeSomeoneRow").hidden = !vision || !ears;
+  $("dropRow").hidden = !native?.startMotion;
+  $("sDrop").checked = S.dropReactions !== false;
+  $("sWakeSomeone").checked = S.wakeNeedsSomeone !== false;
   $("sCam").checked = !!S.camera;
   $("sCamFinder").value = S.cameraFinder || "auto";
   $("sCamFlip").value = S.cameraFlip || "none";
@@ -1051,6 +1112,8 @@ $("sSave").addEventListener("click", () => {
     ttsEngine: $("sTtsEngine").value,
     wakeWord: $("sWake").checked,
     camera: $("sCam").checked,
+    wakeNeedsSomeone: $("sWakeSomeone").checked,
+    dropReactions: $("sDrop").checked,
     cameraFinder: $("sCamFinder").value,
     cameraFlip: $("sCamFlip").value,
   });
@@ -1095,7 +1158,7 @@ function showWakeDiag() {
     $("wakeInfo").innerText =
       `Status: ${state}\n` +
       `Microphone: ${st.level > 0.02 ? "hearing sound" : "quiet / no sound"} · HA connected: ${ha.connected ? "yes" : "no"}\n` +
-      `Audio sent to HA: ${st.chunks} chunks · Requests: ${st.runs} · Wake words detected: ${st.wakes}\n` +
+      `Audio sent to HA: ${st.chunks} chunks · Requests: ${st.runs} · Wake words detected: ${st.wakes}${st.ignored ? ` (+${st.ignored} ignored, nobody in view)` : ""}\n` +
       (st.error ? `Last error: ${st.error}\n` : "") +
       (st.log.length ? "Recent: " + st.log.join(" → ") : "");
   }, 250);
@@ -1113,6 +1176,49 @@ function setCamPreview(on) {
   if (!on) $("camImg").removeAttribute("src");
   $("sCamPreview").textContent = on ? "Hide picture" : "Show what Rocky sees";
 }
+// ---------- knocked off his stand (accelerometer) ----------
+// HA events: rocky_dropped { hard, flat } and rocky_picked_up {}
+let fellHard = false;
+const drops = new DropWatch({
+  fall() {
+    if (away || S.dropReactions === false) return;
+    wakeFromSaver(); wakeQuietly(); lastActivity = Date.now();
+    setMood("alarm");
+    voice.chirp("fall");
+  },
+  land({ hard, flat }) {
+    if (away || S.dropReactions === false) return;
+    fellHard = hard || flat;
+    if (fellHard) {
+      say(pick(LINES.dropped), "sad");
+      if (ha.connected) ha.fireEvent("rocky_dropped", { hard, flat }).catch(() => {});
+    } else { say(pick(LINES.caught), "excited"); body.wave(1.5); }
+  },
+  stillDown() {
+    if (away || S.dropReactions === false) return;
+    say(pick(LINES.stillDown), "sad");
+  },
+  up() {
+    if (away || S.dropReactions === false || !fellHard) return;
+    fellHard = false;
+    wakeFromSaver(); lastActivity = Date.now();
+    say(pick(LINES.pickedUp), "happy");
+    body.wave(2);
+    if (ha.connected) ha.fireEvent("rocky_picked_up", {}).catch(() => {});
+  },
+});
+onNative("motion", (ev) => {
+  const s = ev.s || [];
+  for (let i = 0; i + 3 < s.length; i += 4) drops.feed(s[i], s[i + 1], s[i + 2], s[i + 3]);
+});
+if (native?.startMotion) native.startMotion();
+else if (window.isSecureContext && "DeviceMotionEvent" in window) {
+  addEventListener("devicemotion", (e) => {
+    const a = e.accelerationIncludingGravity;
+    if (a && a.x != null) drops.feed(performance.now(), a.x, a.y, a.z);
+  });
+}
+
 onNative("preview", (ev) => { if (camPreview && panel.open) $("camImg").src = ev.data; });
 $("sCamPreview").addEventListener("click", () => setCamPreview(!camPreview));
 panel.addEventListener("close", () => setCamPreview(false));

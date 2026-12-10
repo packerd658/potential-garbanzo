@@ -26,7 +26,11 @@ body { display: flex; flex-direction: column; height: 100dvh;
   padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom); }
 
 /* ---- face ---- */
-#top { flex: none; border-bottom: 1px solid #241d17; }
+#top { flex: none; border-bottom: 1px solid #241d17; position: relative; }
+#say { position: absolute; left: 50%; top: calc(100% + 10px); z-index: 5; transform: translate(-50%, 6px); max-width: 86vw; padding: 6px 14px;
+  border-radius: 14px; background: #1d1813ee; color: #f3e9dc; font-size: 15px; text-align: center; opacity: 0; pointer-events: none;
+  transition: opacity .25s, transform .25s; }
+#say.show { opacity: 1; transform: translate(-50%, 0); }
 #face { height: 27vh; min-height: 140px; padding: 2vh 6vw 0; transition: filter 2s; }
 :root[data-mood="sleepy"] #face { filter: brightness(.6); }
 :root[data-away="yes"] #face { opacity: .15; }
@@ -86,10 +90,19 @@ dialog input[type=url], dialog textarea { display: block; width: 100%; margin-to
   color: var(--text); background: #110e0c; border: 1px solid #3a2f26; border-radius: 8px; padding: 9px 10px; }
 dialog textarea { font-family: ui-monospace, monospace; font-size: 12px; word-break: break-all; }
 .help { font-size: 13px; color: var(--muted); line-height: 1.4; margin: 6px 0; }
-#sResult { margin: 10px 0 4px; padding: 10px 12px; border-radius: 10px; background: #2a231e; font-size: 14px; line-height: 1.35; }
+#sResult { white-space: pre-line; margin: 10px 0 4px; padding: 10px 12px; border-radius: 10px; background: #2a231e; font-size: 14px; line-height: 1.35; }
 #sResult.ok { border-left: 4px solid #4caf50; }
 #sResult.bad { border-left: 4px solid #e05545; }
 .buttons { display: flex; gap: 10px; justify-content: flex-end; margin-top: 14px; }
 .buttons button { font: inherit; padding: 10px 16px; border-radius: 10px; border: 0; background: #2a231e; color: var(--text); }
 .buttons .primary { background: var(--glow); color: #000; font-weight: 600; }
 button.link { margin-top: 14px; background: none; border: 0; color: var(--muted); text-decoration: underline; font: inherit; font-size: 13px; padding: 0; }
+
+/* kind words: hearts float up over his face */
+#top { overflow: visible; }
+.heart { position: absolute; top: 22vh; z-index: 6; pointer-events: none; animation: heartUp 2.8s ease-out forwards; opacity: 0; }
+@keyframes heartUp {
+  0% { transform: translateY(0) scale(.6); opacity: 0; }
+  15% { opacity: 1; }
+  100% { transform: translateY(-20vh) translateX(14px) scale(1.15) rotate(10deg); opacity: 0; }
+}
