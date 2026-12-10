@@ -95,7 +95,7 @@ export default {
   // screensaver when you look at him. Off at night and when the phone is hot.
   camera: true,
   // Ignore the wake word when the camera hasn't seen anyone for 30 s
-  // (stops the TV waking him). Only applies while the camera is on.
+  // (stops background noise waking him). Only applies while the camera is on.
   wakeNeedsSomeone: true,
 
   // React when the phone gets knocked off its stand (accelerometer).

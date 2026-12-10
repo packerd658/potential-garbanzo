@@ -770,7 +770,7 @@ function onSatelliteState(st) {
 let lastHeard = "";
 const ears = native && native.startMic && S.wakeWord && !demo ? new WakeWord(ha, S, {
   onWake() {
-    // TV voices can sound like his wake word. If his camera hasn't seen anyone
+    // Room noise can sound like his wake word. If his camera hasn't seen anyone
     // for a while, nobody is talking to him.
     if (S.wakeNeedsSomeone !== false && vision?.on && vision.stats.started && !vision.present && vision.absentMs() > 30000) return false;
     wakeFromSaver();

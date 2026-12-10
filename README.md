@@ -106,9 +106,10 @@ yelps, complains if he's left lying on the floor, and thanks you when you stand 
 Home Assistant gets `rocky_dropped` (`{hard, flat}`) and `rocky_picked_up` events. Turn it off
 in Settings → "React when he gets knocked off his stand".
 
-**The TV waking him.** Voices on TV can sound like his wake word. While the camera is on, he
+**Waking up by mistake.** Room noise can sound like his wake word. While the camera is on, he
 ignores the wake word if he hasn't seen anyone for 30 seconds (Settings → "Only answer the wake
-word when he can see someone").
+word when he can see someone"). If he still wakes too easily, raise **Trigger level** in the
+openWakeWord add-on's configuration (e.g. 2, so the word has to match twice in a row).
 
 For real conversation (jokes, opinions, follow-up questions), use an LLM conversation agent
 with [`homeassistant/rocky_prompt.md`](homeassistant/rocky_prompt.md) and untick the
