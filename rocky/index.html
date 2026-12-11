@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#14110f">
+  <meta name="mobile-web-app-capable" content="yes">
+  <title>Rocky Desk Bot</title>
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div id="hud">
+    <span id="clock"></span>
+    <span id="status" data-state="connecting" title="connecting"></span>
+    <span id="mic" title="listening for wake word">●</span>
+    <button id="gear" aria-label="Settings">⚙</button>
+  </div>
+
+  <main id="stage" aria-label="Rocky. Tap to poke, double-tap for time and weather, hold to talk."></main>
+
+  <div id="heard"></div>
+  <div id="subtitle" aria-live="polite"></div>
+  <div id="note"></div>
+
+  <div id="awayScene" hidden>
+    <div class="awayNote">
+      <div class="awayTitle">Rocky has gone away 💔</div>
+      <div class="awayLetter">"Nobody feed me. Nobody play.<br>I go find better friend. — R"</div>
+      <div class="awayItems">
+        <span id="awayFood" class="awayItem" title="food">🍎</span>
+        <span id="awayToy" class="awayItem" title="toy">🎮</span>
+      </div>
+      <div id="awayStatus"></div>
+    </div>
+  </div>
+
+  <div id="saver" hidden>
+    <div id="saverBox">
+      <div id="sTime"></div>
+      <div id="sDate"></div>
+      <div id="sWeather"></div>
+      <div class="saver-eyes"><span></span><span></span></div>
+    </div>
+  </div>
+
+  <div id="tapToWake">
+    <div>
+      <div class="big">Tap to wake</div>
+      <div class="small">tap = poke · double-tap = time &amp; weather · hold = talk</div>
+    </div>
+  </div>
+
+  <dialog id="settings">
+    <h2>Settings</h2>
+    <label>Look
+      <select id="sStyle">
+        <option value="eyes">Eyes &amp; mouth</option>
+        <option value="rocky">Rocky (rock body, five legs)</option>
+      </select>
+    </label>
+    <label>Home Assistant URL
+      <input id="sUrl" type="text" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false">
+    </label>
+    <label>Long-lived access token
+      <input id="sToken" type="password" autocomplete="off" spellcheck="false" placeholder="Profile → Security → Create token">
+    </label>
+    <button id="sConn" type="button">Test connection</button>
+    <div id="sResult" hidden></div>
+    <label>Conversation agent (optional)
+      <input id="sAgent" type="text" placeholder="conversation.home_assistant" spellcheck="false">
+    </label>
+    <label>Voice satellite (optional)
+      <input id="sSat" type="text" placeholder="auto-detect assist_satellite.*" spellcheck="false">
+    </label>
+    <label class="row"><input id="sSatSpeak" type="checkbox"> Speak through the satellite (HA voice, e.g. Piper)</label>
+    <label>Weather entity
+      <input id="sWeatherEntity" type="text" placeholder="automatic (first weather.* entity)" spellcheck="false">
+    </label>
+    <label class="row"><input id="sTts" type="checkbox"> Translator voice (speech after chords)</label>
+    <label>Voice
+      <select id="sVoice">
+        <option value="rocky">Rocky (HA voice + alien effects)</option>
+        <option value="deep">Rocky, deep</option>
+        <option value="squeaky">Rocky, squeaky</option>
+        <option value="clean">HA voice, no effects</option>
+        <option value="phone">Phone TTS engine</option>
+      </select>
+    </label>
+    <label>Home Assistant voice engine
+      <select id="sTtsEngine"><option value="">Automatic</option></select>
+    </label>
+    <div id="voiceDiag"></div>
+    <label class="row"><input id="sRockify" type="checkbox"> Rewrite replies in Rocky-speak</label>
+    <label class="row" id="wakeRow" hidden><input id="sWake" type="checkbox"> Listen for wake word (uses the phone microphone)</label>
+    <div id="wakeDiag" hidden>
+      <div class="meter"><span id="micLevel"></span></div>
+      <div id="wakeInfo"></div>
+    </div>
+    <label class="row" id="camRow" hidden><input id="sCam" type="checkbox"> Look for faces with the front camera (pictures stay on the phone)</label>
+    <label class="row" id="dropRow" hidden><input id="sDrop" type="checkbox"> React when he gets knocked off his stand (motion sensor)</label>
+    <label class="row" id="wakeSomeoneRow" hidden><input id="sWakeSomeone" type="checkbox"> Only answer the wake word when he can see someone (stops background noise waking him)</label>
+    <div id="camOpts" hidden class="timeRow">
+      <label>Face finder
+        <select id="sCamFinder">
+          <option value="auto">Automatic (software)</option>
+          <option value="software">Software (finds faces most often)</option>
+          <option value="chip">Camera chip (cooler, misses faces on the S8+)</option>
+        </select>
+      </label>
+      <label>If his eyes look the wrong way
+        <select id="sCamFlip">
+          <option value="none">No fix needed</option>
+          <option value="x">Flip left / right</option>
+          <option value="y">Flip up / down</option>
+          <option value="both">Flip both</option>
+        </select>
+      </label>
+    </div>
+    <div id="camDiag" hidden>
+      <div id="camView"><img id="camImg" alt="" hidden><span id="camDot" hidden></span></div>
+      <div id="camText">
+        <div id="camInfo"></div>
+        <button id="sCamPreview" type="button">Show what Rocky sees</button>
+      </div>
+    </div>
+    <label class="row" id="bootRow" hidden><input id="sBoot" type="checkbox"> Start Rocky when the phone boots</label>
+    <div class="timeRow">
+      <label>Night mode from <input id="sNightStart" type="time"></label>
+      <label>until <input id="sNightEnd" type="time"></label>
+    </div>
+    <label>Screensaver
+      <select id="sSaver">
+        <option value="0">Off</option>
+        <option value="1">After 1 minute</option>
+        <option value="2">After 2 minutes</option>
+        <option value="5">After 5 minutes</option>
+        <option value="10">After 10 minutes</option>
+        <option value="30">After 30 minutes</option>
+      </select>
+    </label>
+    <div class="hungerRow">
+      <div id="hungerInfo"></div>
+      <button id="sFeed" type="button">Feed now</button>
+    </div>
+    <div class="hungerRow">
+      <div id="boredInfo"></div>
+      <button id="sPlay" type="button">Play now</button>
+    </div>
+    <div id="batteryInfo"></div>
+    <label>Chord volume <input id="sVol" type="range" min="0" max="1" step="0.05"></label>
+    <div class="buttons">
+      <button id="sTest" type="button">Test voice</button>
+      <span class="spacer"></span>
+      <button id="sClose" type="button">Cancel</button>
+      <button id="sSave" type="button" class="primary">Save</button>
+    </div>
+  </dialog>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
