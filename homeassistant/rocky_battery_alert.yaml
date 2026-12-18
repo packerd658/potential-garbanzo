@@ -1,0 +1,62 @@
+# Rocky phone battery alerts
+#
+# Notifies your phone when the Galaxy S8+ running Rocky gets hot, reports a
+# battery problem, or runs low while unplugged. Rocky reports the battery every
+# minute (event `rocky_battery`) and keeps these helpers up to date:
+#   input_number.rocky_phone_battery      (%)
+#   input_number.rocky_phone_temperature  (°C)
+#
+# Status levels (set in rocky/js/config.js):
+#   warm ≥ 40 °C · hot ≥ 45 °C · critical ≥ 50 °C or battery health problem · low ≤ 15 % unplugged
+#
+# HOW TO ADD IT
+#   1. Settings → Automations & scenes → Create automation → Create new automation
+#   2. ⋮ (top right) → Edit in YAML → replace everything with this file → Save
+#   3. Change notify.mobile_app_your_phone to your phone's notify action.
+
+alias: Rocky - phone battery alerts
+description: Warn me when Rocky's phone is hot, has a battery problem, or is low.
+mode: queued
+triggers:
+  - trigger: event
+    event_type: rocky_battery
+    event_data:
+      status: hot
+  - trigger: event
+    event_type: rocky_battery
+    event_data:
+      status: critical
+  - trigger: event
+    event_type: rocky_battery
+    event_data:
+      status: low
+conditions:
+  # critical: at most every 15 min · hot/low: at most every hour
+  - condition: template
+    value_template: >
+      {% set gap = 0.25 if trigger.event.data.status == 'critical' else 1 %}
+      {{ this.attributes.last_triggered is none
+         or now() - this.attributes.last_triggered > timedelta(hours=gap) }}
+actions:
+  - action: notify.mobile_app_your_phone
+    data:
+      title: >
+        {{ {"critical": "🔥 Rocky's phone: battery danger!",
+            "hot": "🌡️ Rocky's phone is hot",
+            "low": "🔋 Rocky's phone battery is low"}[trigger.event.data.status] }}
+      message: >
+        {% set d = trigger.event.data %}
+        Battery {{ d.level }}%{% if d.temperature is not none %}, {{ d.temperature }} °C{% endif %}
+        {%- if d.health not in ['good', 'unknown'] %}, health: {{ d.health }}{% endif %}.
+        {% if d.status == 'critical' %}
+        Unplug the charger now and let it cool down. If the back or screen looks swollen, stop using it.
+        {% elif d.status == 'hot' %}
+        Unplug the charger or move the phone somewhere cooler.
+        {% else %}
+        Plug the charger back in.
+        {% endif %}
+      data:
+        tag: rocky_battery          # replaces the previous battery alert
+        group: rocky
+        priority: high
+        ttl: 0
