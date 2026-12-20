@@ -9,6 +9,8 @@ import android.net.Uri
  * Android Auto is shown by Open Headunit, a free open-source app that makes this
  * phone act as an Android Auto car screen for another phone (like a Pixel).
  * https://github.com/andreknieriem/open-headunit
+ * The ats-headunit fork (github.com/packerd658/ats-headunit) uses the same package name,
+ * so this opens whichever of the two is installed.
  */
 object AndroidAuto {
     const val PACKAGE = "com.andrerinas.headunitrevived"

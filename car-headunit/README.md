@@ -49,7 +49,13 @@ it isn't installed.
 | **Wireless (Native mode)** | In Open Headunit settings: *Wireless Mode → Native*, transport *WiFi Direct*. Turn Bluetooth on on both phones and pair them. | The recommended way. No cable needed. |
 | **Wireless (Headunit Server)** | On the Pixel: open Android Auto settings, tap *Version* 10 times, then *⋮ → Start headunit server*. Put both phones on the same Wi-Fi or hotspot, then tap the WiFi button in Open Headunit. | Backup if Native mode doesn't connect. |
 | **USB cable** | Connect the phones with a USB-C to USB-C data cable. Tap the USB button in Open Headunit and pick the Pixel. | Most reliable, but the A15 can't charge while its port is in use. |
-| **Carsifi adapter** | Plug the Carsifi into the A15 with a USB-C adapter/hub. Open Headunit says standard USB wireless Android Auto dongles work "regardless of phone Android Auto version". | Carsifi isn't named in its docs, so this isn't confirmed. Use a hub with power pass-through so the A15 can still charge. |
+| **Carsifi adapter** | Plug the Carsifi into a powered USB-C OTG hub, and the hub into the A15. In Open Headunit: *Settings → Connection mode → USB*, and turn on *Detect plugged-in phones/AA dongles*. When Android asks which app should open the Carsifi, pick **Headunit Revived** and tick *Always*. Then pair the Pixel with the Carsifi as you would in a car. | Works on the Pixel 4 XL in [ats-headunit](https://github.com/packerd658/ats-headunit), so it should work the same on the A15. If it won't connect, try the Carsifi app's other USB modes and turn off *Intercept AA protocol*. |
+
+**Your own copy, ats-headunit:** [ats-headunit](https://github.com/packerd658/ats-headunit) (made for the
+Pixel 4 XL truck-sim rig) uses the same Android package name as Open Headunit, so the *Android Auto*
+tile opens it too. You can only have one of the two installed at a time. For the car, the regular
+Open Headunit is the better choice. The fork makes itself the phone's home app and adds an
+American Truck Simulator start screen, which you don't need in a real car.
 
 Note: Android Auto 17.4 and newer broke some of the *older* wireless methods (Self mode,
 Wireless Helper). Use Native mode, Headunit Server, USB or a dongle instead.
@@ -90,8 +96,9 @@ that never had it, because the car's own screen has to run Android Auto.
 - **In a car that has Android Auto:** use the Carsifi as normal. You don't need this app there.
 - **In a car without Android Auto:** the Carsifi has nothing to talk to, so it won't help there.
   This app is the replacement for that car.
-- **With this setup, the Carsifi can be useful:** plug it into the A15 (see *Android Auto from your
-  Pixel* above), and the A15 becomes the "car" that the Carsifi connects your Pixel to.
+- **With this setup, the Carsifi can be useful:** plug it into the A15 through a powered USB-C hub
+  (see *Android Auto from your Pixel* above). The A15 becomes the "car" that the Carsifi connects your
+  Pixel to. That's the same setup that works on the Pixel 4 XL in ats-headunit.
 - **If the phone connects to the Carsifi over Bluetooth**, this app treats that as "in the car"
   and opens itself. That is because "carsifi" is in the device-name list. You can remove the word
   in Settings if you don't want that.
