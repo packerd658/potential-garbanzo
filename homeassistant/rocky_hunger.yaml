@@ -1,0 +1,49 @@
+# Rocky's hunger in Home Assistant
+#
+# Rocky creates the "Feed Rocky" button helper (input_button.feed_rocky) by
+# himself the first time he connects. Pressing it feeds him.
+#
+# Everything below is OPTIONAL extras. Add them to configuration.yaml (or a
+# package) and restart HA / reload template entities.
+
+# 1) A hunger sensor (0–100 %) with the status as an attribute.
+#    Rocky fires a `rocky_hunger` event every 5 minutes and whenever it changes.
+template:
+  - trigger:
+      - trigger: event
+        event_type: rocky_hunger
+    sensor:
+      - name: Rocky hunger
+        unique_id: rocky_hunger
+        unit_of_measurement: "%"
+        icon: >
+          {{ 'mdi:food-apple' if trigger.event.data.status in ['full', 'peckish'] else 'mdi:food-off' }}
+        state: "{{ trigger.event.data.percent }}"
+        attributes:
+          status: "{{ trigger.event.data.status }}"        # full / peckish / hungry / starving
+          last_fed: "{{ trigger.event.data.last_fed }}"
+          hours_awake_since_fed: "{{ trigger.event.data.hours_awake_since_fed }}"
+
+#    Same idea for boredom (Rocky fires `rocky_boredom`):
+  - trigger:
+      - trigger: event
+        event_type: rocky_boredom
+    sensor:
+      - name: Rocky boredom
+        unique_id: rocky_boredom
+        unit_of_measurement: "%"
+        icon: >
+          {{ 'mdi:emoticon-happy-outline' if trigger.event.data.status in ['happy', 'restless'] else 'mdi:emoticon-neutral-outline' }}
+        state: "{{ trigger.event.data.percent }}"
+        attributes:
+          status: "{{ trigger.event.data.status }}"        # happy / restless / bored / very bored
+          last_played: "{{ trigger.event.data.last_played }}"
+          hours_awake_since_played: "{{ trigger.event.data.hours_awake_since_played }}"
+
+# 2) Phone reminders when he's hungry (with a Feed button in the notification):
+#    see rocky_feed_reminder.yaml, which you can paste as one automation in the UI.
+
+# 3) Dashboard card: see rocky_card.yaml (hunger + boredom meters with Feed and
+#    Play buttons). It uses input_number.rocky_hunger / input_number.rocky_boredom,
+#    which Rocky creates and updates by himself, so the template sensors above
+#    are only needed if you want status attributes for your own automations.
