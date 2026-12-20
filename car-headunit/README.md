@@ -1,0 +1,71 @@
+# Car Head Unit for a Galaxy A15 5G
+
+Turns the phone into a dashboard screen for a car that doesn't have Android Auto.
+It uses a big-button landscape layout: clock, GPS speed, now playing with album art,
+and tiles for Maps, Music, Phone, Messages, Go home and the Assistant.
+
+## Install the app
+
+1. On the phone, open this repository's branch on GitHub and download `CarHeadUnit.apk`.
+2. Open the file. Samsung asks you to allow installs from your browser or My Files.
+   Turn that on, then tap **Install**.
+3. Open **Car Head Unit**, then allow location (for speed) and Nearby devices (for Bluetooth).
+4. Tap the sliders button next to the date and work through Settings:
+   - **Allow notification access**: shows the song, album art and play state.
+   - **Allow "Display over other apps"**: lets the app open itself when you get in the car.
+   - **Choose car Bluetooth devices**: pick your car stereo, if it has Bluetooth.
+   - **Home address**: used by the *Go home* tile.
+
+Hold any tile to change which app it opens, for example Waze or Spotify.
+Tap the speed to switch between MPH and KM/H.
+
+## Hardware
+
+| Need | Good option |
+|---|---|
+| **Mount** | A dashboard or vent mount that holds the phone sideways (landscape). Put it where you can see it without looking away from the road. |
+| **Power** | A USB-C PD car charger (25 W, since the A15 charges at up to 25 W) and a short cable. |
+| **Sound** | Pick the first one your car can do: **1)** Car Bluetooth audio. **2)** An AUX cable, since the A15 5G has a 3.5 mm headphone jack. **3)** A Bluetooth-to-AUX receiver. **4)** A Bluetooth FM transmitter that plugs into the 12 V socket (this also charges the phone). **5)** A cassette adapter, for old tape decks. |
+| **Microphone** | Calls and "Hey Google" use the phone's own mic. Many FM transmitters have a better mic and a call button. |
+
+## Phone settings worth changing
+
+- **Protect battery**: *Settings → Battery → More battery settings → Protect battery* (stops
+  charging at 80%). A phone left charging in a hot car wears its battery out faster, so turn this on.
+- **Keep the screen on**: the app keeps the screen on while it is open.
+- **Heat**: on hot days, keep the phone out of direct sun on the dash. A vent mount helps cool it.
+
+## Opening the app automatically
+
+The app opens by itself when the phone connects to a Bluetooth device you marked as the car.
+It also opens for any device whose name contains a word from the Settings list. That list
+starts with "carsifi". This needs "Display over other apps" turned on.
+
+If your car has no Bluetooth, use **Modes and Routines** on the Samsung phone instead:
+*Routines → + → If: Charging status is "Charging"* (or *Wi-Fi/Bluetooth device connected*),
+*Then: Open app → Car Head Unit*.
+
+## About Carsifi adapters
+
+A Carsifi is a *wireless Android Auto* adapter. It plugs into the USB port of a car that **already
+has wired Android Auto**, and removes the need for the cable. It cannot add Android Auto to a car
+that never had it, because the car's own screen has to run Android Auto.
+
+- **In a car that has Android Auto:** use the Carsifi as normal. You don't need this app there.
+- **In a car without Android Auto:** the Carsifi has nothing to talk to, so it won't help there.
+  This app is the replacement for that car.
+- **If the phone connects to the Carsifi over Bluetooth**, this app treats that as "in the car"
+  and opens itself. That is because "carsifi" is in the device-name list. You can remove the word
+  in Settings if you don't want that.
+
+## Building it yourself
+
+Requires JDK 17+ and the Android SDK (platform 35).
+
+```
+./gradlew assembleRelease
+# APK: app/build/outputs/apk/release/app-release.apk
+```
+
+The APK is signed with a debug key. If a new build won't install over an old one,
+uninstall the old one first. Your settings will reset when you do that.
