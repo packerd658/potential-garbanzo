@@ -31,6 +31,7 @@ class SettingsActivity : Activity() {
     private lateinit var devicesStatus: TextView
     private lateinit var overlayBtn: Button
     private lateinit var notifBtn: Button
+    private lateinit var aaBtn: Button
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -47,6 +48,7 @@ class SettingsActivity : Activity() {
         header("Open automatically in the car")
         note("When the phone connects to your car's Bluetooth (or a Carsifi adapter), the head unit opens by itself.")
         switch("Open when the car connects", prefs.autoLaunch) { prefs.autoLaunch = it }
+        switch("Open Android Auto instead of this dashboard", prefs.launchAndroidAuto) { prefs.launchAndroidAuto = it }
         button("Choose car Bluetooth devices") { pickDevices() }
         devicesStatus = note("")
         keywordField = field("Also treat devices whose name contains (comma separated)", prefs.carKeywords, InputType.TYPE_CLASS_TEXT)
@@ -55,6 +57,9 @@ class SettingsActivity : Activity() {
         }
         note("Android needs \"Display over other apps\" before an app may open itself in the background.")
 
+        header("Android Auto")
+        note("Shows Android Auto from your other phone (like a Pixel 9) on this screen, using the free Open Headunit app.")
+        aaBtn = button("") { AndroidAuto.open(this) }
         header("Song info and controls")
         notifBtn = button("") { startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) }
         note("Notification access lets the head unit show the song, album art and play state from Spotify, YouTube Music and other players.")
@@ -72,6 +77,7 @@ class SettingsActivity : Activity() {
         overlayBtn.text = if (overlayOk) "✓ Display over other apps: allowed" else "Allow \"Display over other apps\""
         val enabled = Settings.Secure.getString(contentResolver, "enabled_notification_listeners") ?: ""
         notifBtn.text = if (enabled.contains(packageName)) "✓ Notification access: allowed" else "Allow notification access"
+        aaBtn.text = if (AndroidAuto.isInstalled(this)) "✓ Open Headunit installed: open it" else "Get Open Headunit (Play Store)"
         showDevices()
     }
 

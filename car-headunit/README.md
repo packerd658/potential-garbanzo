@@ -28,6 +28,33 @@ Music, Phone, Messages, Go home and the Assistant.
 Hold any tile to change which app it opens, for example Waze or Spotify.
 Tap the speed to switch between MPH and KM/H.
 
+## Android Auto from your Pixel (or any Android phone)
+
+The A15 can show **Android Auto** from your everyday phone. That gives you Google Maps,
+Spotify, calls and messages from your Pixel on the A15's screen. This works through
+**Open Headunit**, a free, open-source app that makes an Android phone act like an Android Auto
+car screen. The *Android Auto* tile on the dashboard opens it, or takes you to the Play Store if
+it isn't installed.
+
+**Set up (on the A15):**
+1. Tap the **Android Auto** tile and install **Open Headunit** from the Play Store.
+2. Open it and pick one of the ways to connect below.
+3. Optional: in this app's Settings, turn on **Open Android Auto instead of this dashboard**.
+   Then the A15 goes straight to Android Auto when the car connects.
+
+**Ways to connect the Pixel 9 to the A15:**
+
+| Way | What to do | Notes |
+|---|---|---|
+| **Wireless (Native mode)** | In Open Headunit settings: *Wireless Mode → Native*, transport *WiFi Direct*. Turn Bluetooth on on both phones and pair them. | The recommended way. No cable needed. |
+| **Wireless (Headunit Server)** | On the Pixel: open Android Auto settings, tap *Version* 10 times, then *⋮ → Start headunit server*. Put both phones on the same Wi-Fi or hotspot, then tap the WiFi button in Open Headunit. | Backup if Native mode doesn't connect. |
+| **USB cable** | Connect the phones with a USB-C to USB-C data cable. Tap the USB button in Open Headunit and pick the Pixel. | Most reliable, but the A15 can't charge while its port is in use. |
+| **Carsifi adapter** | Plug the Carsifi into the A15 with a USB-C adapter/hub. Open Headunit says standard USB wireless Android Auto dongles work "regardless of phone Android Auto version". | Carsifi isn't named in its docs, so this isn't confirmed. Use a hub with power pass-through so the A15 can still charge. |
+
+Note: Android Auto 17.4 and newer broke some of the *older* wireless methods (Self mode,
+Wireless Helper). Use Native mode, Headunit Server, USB or a dongle instead.
+More help: https://github.com/andreknieriem/open-headunit
+
 ## Hardware
 
 | Need | Good option |
@@ -63,6 +90,8 @@ that never had it, because the car's own screen has to run Android Auto.
 - **In a car that has Android Auto:** use the Carsifi as normal. You don't need this app there.
 - **In a car without Android Auto:** the Carsifi has nothing to talk to, so it won't help there.
   This app is the replacement for that car.
+- **With this setup, the Carsifi can be useful:** plug it into the A15 (see *Android Auto from your
+  Pixel* above), and the A15 becomes the "car" that the Carsifi connects your Pixel to.
 - **If the phone connects to the Carsifi over Bluetooth**, this app treats that as "in the car"
   and opens itself. That is because "carsifi" is in the device-name list. You can remove the word
   in Settings if you don't want that.

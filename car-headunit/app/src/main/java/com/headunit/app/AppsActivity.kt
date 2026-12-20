@@ -35,6 +35,7 @@ class AppsActivity : Activity() {
                 b("builtin:messages", "Messages", R.drawable.ic_message),
                 b("builtin:home", "Go home", R.drawable.ic_home),
                 b("builtin:voice", "Assistant", R.drawable.ic_mic),
+                b("builtin:aa", "Android Auto", R.drawable.ic_car),
                 b("", "(Empty)", R.drawable.ic_add),
             )
         }

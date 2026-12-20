@@ -34,6 +34,11 @@ class Prefs(context: Context) {
         get() = sp.getBoolean("dark_map", true)
         set(v) = sp.edit().putBoolean("dark_map", v).apply()
 
+    /** When the car connects, open Android Auto (Open Headunit) instead of the dashboard. */
+    var launchAndroidAuto: Boolean
+        get() = sp.getBoolean("launch_aa", false)
+        set(v) = sp.edit().putBoolean("launch_aa", v).apply()
+
     var homeAddress: String
         get() = sp.getString("home_address", "") ?: ""
         set(v) = sp.edit().putString("home_address", v).apply()
@@ -52,7 +57,7 @@ class Prefs(context: Context) {
         /** Tiles 0-6 are user-changeable (long press). Tile 7 is always the app drawer. */
         val DEFAULT_TILES = listOf(
             "builtin:nav", "builtin:music", "builtin:phone", "builtin:messages",
-            "builtin:home", "builtin:voice", ""
+            "builtin:home", "builtin:voice", "builtin:aa"
         )
         const val EDITABLE_TILES = 7
     }

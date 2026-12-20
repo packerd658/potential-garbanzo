@@ -32,6 +32,10 @@ class CarConnectReceiver : BroadcastReceiver() {
             Log.w("HeadUnit", "Car connected but 'Display over other apps' is off; not launching")
             return
         }
+        if (prefs.launchAndroidAuto && AndroidAuto.isInstalled(context)) {
+            AndroidAuto.open(context)
+            return
+        }
         context.startActivity(
             Intent(context, MainActivity::class.java)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)

@@ -329,6 +329,7 @@ class MainActivity : Activity() {
             "builtin:messages" -> { icon.setImageResource(R.drawable.ic_message); label.text = "Messages" }
             "builtin:voice" -> { icon.setImageResource(R.drawable.ic_mic); label.text = "Assistant" }
             "builtin:home" -> { icon.setImageResource(R.drawable.ic_home); label.text = "Go home" }
+            "builtin:aa" -> { icon.setImageResource(R.drawable.ic_car); label.text = "Android Auto" }
             "builtin:apps" -> { icon.setImageResource(R.drawable.ic_apps); label.text = "All apps" }
             "" -> { icon.setImageResource(R.drawable.ic_add); label.text = "Hold to set" }
             else -> {
@@ -357,6 +358,9 @@ class MainActivity : Activity() {
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
                 "builtin:voice" -> startActivity(Intent(Intent.ACTION_VOICE_COMMAND).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
                 "builtin:home" -> navigateHome()
+                "builtin:aa" -> if (!AndroidAuto.open(this)) {
+                    toast("Install Open Headunit to show Android Auto from your other phone")
+                }
                 "builtin:apps" -> startActivity(Intent(this, AppsActivity::class.java))
                 "" -> startActivityForResult(Intent(this, AppsActivity::class.java).putExtra(AppsActivity.EXTRA_PICK, true), slot)
                 else -> launchPackage(action.removePrefix("app:"))

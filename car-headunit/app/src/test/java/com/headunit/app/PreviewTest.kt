@@ -58,7 +58,7 @@ class PreviewTest {
             R.drawable.ic_nav to "Navigate", R.drawable.ic_music to "Music",
             R.drawable.ic_phone to "Phone", R.drawable.ic_message to "Messages",
             R.drawable.ic_home to "Go home", R.drawable.ic_mic to "Assistant",
-            R.drawable.ic_add to "Hold to set", R.drawable.ic_apps to "All apps",
+            R.drawable.ic_car to "Android Auto", R.drawable.ic_apps to "All apps",
         )
         val rows = listOf(root.findViewById<LinearLayout>(R.id.row1), root.findViewById<LinearLayout>(R.id.row2))
         tiles.forEachIndexed { i, (icon, label) ->
