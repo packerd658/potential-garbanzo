@@ -3,5 +3,5 @@
     <ImageView android:id="@+id/tileIcon" android:layout_width="34dp" android:layout_height="34dp" />
     <TextView android:id="@+id/tileLabel" android:layout_width="wrap_content" android:layout_height="wrap_content"
         android:layout_marginTop="4dp" android:textColor="#FFFFFF" android:textSize="14sp"
-        android:singleLine="true" android:ellipsize="end" android:paddingStart="6dp" android:paddingEnd="6dp" />
+        android:maxLines="2" android:gravity="center" android:ellipsize="end" android:paddingStart="6dp" android:paddingEnd="6dp" />
 </LinearLayout>
