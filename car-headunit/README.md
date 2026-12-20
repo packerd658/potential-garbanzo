@@ -1,8 +1,17 @@
 # Car Head Unit for a Galaxy A15 5G
 
 Turns the phone into a dashboard screen for a car that doesn't have Android Auto.
-It uses a big-button landscape layout: clock, GPS speed, now playing with album art,
-and tiles for Maps, Music, Phone, Messages, Go home and the Assistant.
+It uses a big-button landscape layout: a live map that follows the car, with the clock and
+GPS speed on top of it. The other side has now playing with album art, and tiles for Maps,
+Music, Phone, Messages, Go home and the Assistant.
+
+## The map
+
+- It follows your car. Drag it to look around, and tap the blue target button to jump back.
+- Hold a spot on the map to get turn-by-turn directions there in Google Maps.
+- It's dark by default, for night driving. Turn off *Dark map* in Settings for the normal colors.
+- It uses OpenStreetMap data (dark style by CARTO), so it needs no account or API key.
+  It loads over mobile data. Areas you've already seen stay cached on the phone.
 
 ## Install the app
 

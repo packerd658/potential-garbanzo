@@ -30,6 +30,10 @@ class Prefs(context: Context) {
         get() = sp.getString("car_keywords", "carsifi") ?: "carsifi"
         set(v) = sp.edit().putString("car_keywords", v).apply()
 
+    var darkMap: Boolean
+        get() = sp.getBoolean("dark_map", true)
+        set(v) = sp.edit().putBoolean("dark_map", v).apply()
+
     var homeAddress: String
         get() = sp.getString("home_address", "") ?: ""
         set(v) = sp.edit().putString("home_address", v).apply()

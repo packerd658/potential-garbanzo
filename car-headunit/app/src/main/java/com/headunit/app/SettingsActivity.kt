@@ -41,6 +41,7 @@ class SettingsActivity : Activity() {
 
         header("Driving")
         switch("Show speed in km/h", prefs.useKmh) { prefs.useKmh = it }
+        switch("Dark map (easier on the eyes at night)", prefs.darkMap) { prefs.darkMap = it }
         homeField = field("Home address (for the Go home tile)", prefs.homeAddress, InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_POSTAL_ADDRESS)
 
         header("Open automatically in the car")
@@ -59,7 +60,8 @@ class SettingsActivity : Activity() {
         note("Notification access lets the head unit show the song, album art and play state from Spotify, YouTube Music and other players.")
 
         header("Tips")
-        note("• Hold any tile on the home screen to change which app it opens.\n" +
+        note("• Hold a spot on the map to get directions there.\n" +
+            "• Hold any tile on the home screen to change which app it opens.\n" +
             "• Tap the speed to switch between MPH and KM/H.\n" +
             "• Swipe from the screen edge to bring back Android's own buttons.")
     }

@@ -1,6 +1,13 @@
 package com.headunit.app
 
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.Path
+import android.view.Gravity
 import android.view.LayoutInflater
+import android.widget.FrameLayout
 import android.view.View
 import android.widget.ImageButton
 import android.widget.ImageView
@@ -40,6 +47,13 @@ class PreviewTest {
         } else {
             root.findViewById<TextView>(R.id.mediaHint).visibility = View.VISIBLE
         }
+        // Real map tiles need the internet, so the preview draws a stand-in street map
+        val map = root.findViewById<FrameLayout>(R.id.mapContainer)
+        map.addView(ImageView(paparazzi.context).apply { setImageBitmap(fakeMap()); scaleType = ImageView.ScaleType.CENTER_CROP })
+        map.addView(ImageView(paparazzi.context).apply {
+            setImageResource(R.drawable.map_arrow)
+            layoutParams = FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.CENTER)
+        })
         val tiles = listOf(
             R.drawable.ic_nav to "Navigate", R.drawable.ic_music to "Music",
             R.drawable.ic_phone to "Phone", R.drawable.ic_message to "Messages",
@@ -54,6 +68,25 @@ class PreviewTest {
             rows[i / 4].addView(t)
         }
         return root
+    }
+
+    private fun fakeMap(): Bitmap {
+        val w = 1400; val h = 1100
+        val b = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        val c = Canvas(b)
+        c.drawColor(Color.rgb(38, 41, 46))
+        val park = Paint().apply { color = Color.rgb(34, 48, 40) }
+        c.drawRect(120f, 140f, 430f, 380f, park)
+        c.drawRect(900f, 700f, 1250f, 980f, park)
+        val water = Paint().apply { color = Color.rgb(24, 32, 46) }
+        c.drawRect(1050f, 0f, 1400f, 260f, water)
+        val small = Paint().apply { color = Color.rgb(62, 66, 72); strokeWidth = 10f }
+        for (x in 60 until w step 150) c.drawLine(x.toFloat(), 0f, (x + 40).toFloat(), h.toFloat(), small)
+        for (y in 40 until h step 130) c.drawLine(0f, y.toFloat(), w.toFloat(), (y - 30).toFloat(), small)
+        val main = Paint().apply { color = Color.rgb(96, 100, 108); strokeWidth = 22f; style = Paint.Style.STROKE; isAntiAlias = true }
+        c.drawPath(Path().apply { moveTo(0f, 900f); cubicTo(400f, 760f, 600f, 560f, 700f, 550f); cubicTo(900f, 530f, 1100f, 300f, 1400f, 120f) }, main)
+        c.drawLine(690f, 0f, 715f, 1100f, main)
+        return b
     }
 
     @Test fun driving() = paparazzi.snapshot(home(playing = true))

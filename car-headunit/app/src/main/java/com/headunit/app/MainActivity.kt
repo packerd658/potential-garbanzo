@@ -27,6 +27,7 @@ import android.view.View
 import android.view.WindowInsets
 import android.view.WindowInsetsController
 import android.view.WindowManager
+import android.widget.FrameLayout
 import android.widget.ImageButton
 import android.widget.ImageView
 import android.widget.LinearLayout
@@ -57,6 +58,7 @@ class MainActivity : Activity() {
     private var lastFixAt = 0L
     private var sessionManager: MediaSessionManager? = null
     private var controller: MediaController? = null
+    private lateinit var mapPanel: MapPanel
 
     // ---------- lifecycle ----------
 
@@ -77,12 +79,14 @@ class MainActivity : Activity() {
         albumArt = findViewById(R.id.albumArt)
         playBtn = findViewById(R.id.playBtn)
         trackTitle.isSelected = true // start marquee
+        findViewById<View>(R.id.mapCard).clipToOutline = true
+        mapPanel = MapPanel(this, findViewById<FrameLayout>(R.id.mapContainer), findViewById(R.id.recenterBtn))
 
         findViewById<View>(R.id.settingsBtn).setOnClickListener {
             startActivity(Intent(this, SettingsActivity::class.java))
         }
         speed.setOnClickListener { prefs.useKmh = !prefs.useKmh; speed.text = "--"; updateUnitLabel() }
-        speedUnit.setOnClickListener { speed.performClick() }
+        findViewById<View>(R.id.speedPanel).setOnClickListener { speed.performClick() }
 
         findViewById<View>(R.id.prevBtn).setOnClickListener { mediaCommand(KeyEvent.KEYCODE_MEDIA_PREVIOUS) }
         findViewById<View>(R.id.nextBtn).setOnClickListener { mediaCommand(KeyEvent.KEYCODE_MEDIA_NEXT) }
@@ -105,6 +109,7 @@ class MainActivity : Activity() {
         buildTiles()
         handler.post(clockTick)
         startLocation()
+        mapPanel.onResume(prefs, checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED)
         connectMedia()
     }
 
@@ -112,6 +117,7 @@ class MainActivity : Activity() {
         super.onPause()
         handler.removeCallbacks(clockTick)
         locationManager?.removeUpdates(locationListener)
+        mapPanel.onPause()
         disconnectMedia()
     }
 
@@ -191,7 +197,7 @@ class MainActivity : Activity() {
 
     private fun startLocation() {
         if (checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
-            heading.text = "Allow location for speed"
+            heading.text = "Allow location"
             heading.setOnClickListener { askForFirstRunPermissions() }
             return
         }

@@ -1,71 +1,88 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent" android:layout_height="match_parent"
-    android:orientation="horizontal" android:padding="12dp" android:background="@color/bg">
+    android:orientation="horizontal" android:padding="10dp" android:background="@color/bg">
 
-    <!-- Left: clock + speed -->
-    <LinearLayout
-        android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="0.9"
-        android:orientation="vertical" android:layout_margin="6dp"
-        android:background="@drawable/card_bg" android:padding="16dp" android:gravity="center_horizontal">
+    <!-- Left: map with clock and speed on top of it -->
+    <FrameLayout android:id="@+id/mapCard"
+        android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1.3"
+        android:layout_margin="5dp" android:background="@drawable/card_bg">
 
-        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:orientation="horizontal" android:gravity="center_vertical">
-            <TextView android:id="@+id/date" android:layout_width="0dp" android:layout_weight="1"
-                android:layout_height="wrap_content" android:textColor="@color/text_dim" android:textSize="16sp" />
-            <ImageButton android:id="@+id/settingsBtn" android:layout_width="44dp" android:layout_height="44dp"
-                android:src="@drawable/ic_tune" android:background="@drawable/tile_bg"
-                android:contentDescription="Settings" />
+        <FrameLayout android:id="@+id/mapContainer"
+            android:layout_width="match_parent" android:layout_height="match_parent" />
+
+        <LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:layout_gravity="top|start" android:layout_margin="10dp"
+            android:background="@drawable/overlay_bg" android:orientation="vertical"
+            android:paddingStart="14dp" android:paddingEnd="14dp" android:paddingTop="4dp" android:paddingBottom="8dp">
+            <TextView android:id="@+id/clock" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:textSize="38sp" android:textColor="#FFFFFF" android:fontFamily="sans-serif-light" />
+            <TextView android:id="@+id/date" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:textColor="@color/text_dim" android:textSize="14sp" />
         </LinearLayout>
 
-        <TextView android:id="@+id/clock" android:layout_width="wrap_content" android:layout_height="wrap_content"
-            android:textSize="64sp" android:textColor="#FFFFFF" android:fontFamily="sans-serif-light" />
+        <ImageButton android:id="@+id/settingsBtn" android:layout_width="48dp" android:layout_height="48dp"
+            android:layout_gravity="top|end" android:layout_margin="10dp"
+            android:src="@drawable/ic_tune" android:background="@drawable/overlay_bg"
+            android:contentDescription="Settings" />
 
-        <View android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" />
+        <LinearLayout android:id="@+id/speedPanel" android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:layout_gravity="bottom|start" android:layout_margin="10dp" android:minWidth="110dp"
+            android:background="@drawable/overlay_bg" android:orientation="vertical" android:gravity="center_horizontal"
+            android:paddingStart="14dp" android:paddingEnd="14dp" android:paddingBottom="8dp">
+            <TextView android:id="@+id/speed" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:text="--" android:textSize="52sp" android:textColor="#FFFFFF" android:textStyle="bold"
+                android:includeFontPadding="false" android:paddingTop="6dp" />
+            <TextView android:id="@+id/speedUnit" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:text="MPH" android:textSize="14sp" android:textColor="@color/text_dim" />
+            <TextView android:id="@+id/heading" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:textSize="13sp" android:textColor="@color/text_dim" />
+        </LinearLayout>
 
-        <TextView android:id="@+id/speed" android:layout_width="wrap_content" android:layout_height="wrap_content"
-            android:text="--" android:textSize="88sp" android:textColor="#FFFFFF" android:textStyle="bold" />
-        <TextView android:id="@+id/speedUnit" android:layout_width="wrap_content" android:layout_height="wrap_content"
-            android:text="MPH" android:textSize="18sp" android:textColor="@color/text_dim" />
-        <TextView android:id="@+id/heading" android:layout_width="wrap_content" android:layout_height="wrap_content"
-            android:textSize="16sp" android:textColor="@color/text_dim" android:layout_marginTop="4dp" />
-
-        <View android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" />
-    </LinearLayout>
+        <ImageButton android:id="@+id/recenterBtn" android:layout_width="52dp" android:layout_height="52dp"
+            android:layout_gravity="bottom|end" android:layout_margin="10dp"
+            android:src="@drawable/ic_my_location" android:background="@drawable/round_btn"
+            android:contentDescription="Back to my location" />
+    </FrameLayout>
 
     <!-- Right: media + tiles -->
     <LinearLayout
-        android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1.6"
+        android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1"
         android:orientation="vertical">
 
         <LinearLayout android:id="@+id/mediaCard"
-            android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1"
-            android:layout_margin="6dp" android:background="@drawable/card_bg" android:padding="10dp"
-            android:orientation="horizontal" android:gravity="center_vertical">
+            android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1.25"
+            android:layout_margin="5dp" android:background="@drawable/card_bg" android:padding="10dp"
+            android:orientation="vertical" android:gravity="center_vertical">
 
-            <ImageView android:id="@+id/albumArt" android:layout_width="80dp" android:layout_height="80dp"
-                android:scaleType="centerCrop" android:src="@drawable/ic_music" android:padding="8dp"
-                android:background="@drawable/tile_bg" android:clipToOutline="true" />
-
-            <LinearLayout android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content"
-                android:orientation="vertical" android:paddingStart="14dp" android:paddingEnd="8dp">
-                <TextView android:id="@+id/trackTitle" android:layout_width="match_parent" android:layout_height="wrap_content"
-                    android:text="Nothing playing" android:textSize="22sp" android:textColor="#FFFFFF"
-                    android:singleLine="true" android:ellipsize="marquee" android:marqueeRepeatLimit="marquee_forever" />
-                <TextView android:id="@+id/trackArtist" android:layout_width="match_parent" android:layout_height="wrap_content"
-                    android:textSize="16sp" android:textColor="@color/text_dim" android:singleLine="true" android:ellipsize="end" />
-                <TextView android:id="@+id/mediaHint" android:layout_width="match_parent" android:layout_height="wrap_content"
-                    android:textSize="13sp" android:textColor="@color/accent" android:visibility="gone"
-                    android:text="Tap to allow song info (notification access)" />
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:orientation="horizontal" android:gravity="center_vertical">
+                <ImageView android:id="@+id/albumArt" android:layout_width="52dp" android:layout_height="52dp"
+                    android:scaleType="centerCrop" android:src="@drawable/ic_music" android:padding="10dp"
+                    android:background="@drawable/tile_bg" />
+                <LinearLayout android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content"
+                    android:orientation="vertical" android:paddingStart="12dp">
+                    <TextView android:id="@+id/trackTitle" android:layout_width="match_parent" android:layout_height="wrap_content"
+                        android:text="Nothing playing" android:textSize="18sp" android:textColor="#FFFFFF"
+                        android:singleLine="true" android:ellipsize="marquee" android:marqueeRepeatLimit="marquee_forever" />
+                    <TextView android:id="@+id/trackArtist" android:layout_width="match_parent" android:layout_height="wrap_content"
+                        android:textSize="14sp" android:textColor="@color/text_dim" android:singleLine="true" android:ellipsize="end" />
+                    <TextView android:id="@+id/mediaHint" android:layout_width="match_parent" android:layout_height="wrap_content"
+                        android:textSize="12sp" android:textColor="@color/accent" android:visibility="gone"
+                        android:singleLine="true" android:ellipsize="end" android:text="Tap to allow song info" />
+                </LinearLayout>
             </LinearLayout>
 
-            <ImageButton android:id="@+id/prevBtn" android:layout_width="56dp" android:layout_height="56dp"
-                android:src="@drawable/ic_prev" android:background="@drawable/tile_bg" android:contentDescription="Previous" />
-            <ImageButton android:id="@+id/playBtn" android:layout_width="72dp" android:layout_height="72dp"
-                android:layout_marginStart="10dp" android:layout_marginEnd="10dp"
-                android:src="@drawable/ic_play" android:background="@drawable/round_btn" android:contentDescription="Play/Pause" />
-            <ImageButton android:id="@+id/nextBtn" android:layout_width="56dp" android:layout_height="56dp"
-                android:src="@drawable/ic_next" android:background="@drawable/tile_bg" android:contentDescription="Next" />
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:layout_marginTop="6dp" android:orientation="horizontal" android:gravity="center">
+                <ImageButton android:id="@+id/prevBtn" android:layout_width="52dp" android:layout_height="52dp"
+                    android:src="@drawable/ic_prev" android:background="@drawable/tile_bg" android:contentDescription="Previous" />
+                <ImageButton android:id="@+id/playBtn" android:layout_width="60dp" android:layout_height="60dp"
+                    android:layout_marginStart="22dp" android:layout_marginEnd="22dp"
+                    android:src="@drawable/ic_play" android:background="@drawable/round_btn" android:contentDescription="Play/Pause" />
+                <ImageButton android:id="@+id/nextBtn" android:layout_width="52dp" android:layout_height="52dp"
+                    android:src="@drawable/ic_next" android:background="@drawable/tile_bg" android:contentDescription="Next" />
+            </LinearLayout>
         </LinearLayout>
 
         <LinearLayout android:id="@+id/row1" android:layout_width="match_parent" android:layout_height="0dp"
